@@ -68,3 +68,13 @@ Full Industry*/
 !gradle/wrapper/gradle-wrapper.properties
 !src/**/*.txt
 
+# Development / release junk (never commit)
+docs/
+reports/
+research/
+research_local/
+release/
+_tex_extract/
+CHANGELOG.md
+*.sha256
+
