@@ -105,17 +105,25 @@ public final class MigrationCommands {
     }
 
     private static int planLoaded(CommandContext<CommandSourceStack> ctx) {
-        MigrationPlan plan = engine(ctx).createPlanLoaded(server(ctx));
-        sendPlan(ctx, plan);
-        return plan.chunkCount();
+        try {
+            MigrationPlan plan = engine(ctx).createPlanLoaded(server(ctx));
+            sendPlan(ctx, plan);
+            return plan.chunkCount();
+        } catch (RuntimeException ex) {
+            return fail(ctx, "Failed to build migration plan: " + ex.getMessage());
+        }
     }
 
     private static int planRadius(CommandContext<CommandSourceStack> ctx) {
-        int blocks = IntegerArgumentType.getInteger(ctx, "blocks");
-        BlockPos center = BlockPos.containing(ctx.getSource().getPosition());
-        MigrationPlan plan = engine(ctx).createPlanRadius(server(ctx), center, blocks);
-        sendPlan(ctx, plan);
-        return plan.chunkCount();
+        try {
+            int blocks = IntegerArgumentType.getInteger(ctx, "blocks");
+            BlockPos center = BlockPos.containing(ctx.getSource().getPosition());
+            MigrationPlan plan = engine(ctx).createPlanRadius(server(ctx), center, blocks);
+            sendPlan(ctx, plan);
+            return plan.chunkCount();
+        } catch (RuntimeException ex) {
+            return fail(ctx, "Failed to build migration plan: " + ex.getMessage());
+        }
     }
 
     private static int planDimension(CommandContext<CommandSourceStack> ctx) {
@@ -125,8 +133,7 @@ public final class MigrationCommands {
             sendPlan(ctx, plan);
             return plan.chunkCount();
         } catch (Exception ex) {
-            ctx.getSource().sendFailure(Component.literal("Failed to build migration plan: " + ex.getMessage()));
-            return 0;
+            return fail(ctx, "Failed to build migration plan: " + ex.getMessage());
         }
     }
 
@@ -135,14 +142,17 @@ public final class MigrationCommands {
             MigrationPlan plan = engine(ctx).createPlanAll(server(ctx));
             sendPlan(ctx, plan);
             return plan.chunkCount();
-        } catch (IOException ex) {
-            ctx.getSource().sendFailure(Component.literal("Failed to build migration plan: " + ex.getMessage()));
-            return 0;
+        } catch (IOException | RuntimeException ex) {
+            return fail(ctx, "Failed to build migration plan: " + ex.getMessage());
         }
     }
 
     private static int startDryRun(CommandContext<CommandSourceStack> ctx) {
-        engine(ctx).startDryRun(server(ctx));
+        try {
+            engine(ctx).startDryRun(server(ctx));
+        } catch (IllegalStateException ex) {
+            return fail(ctx, ex.getMessage());
+        }
         ctx.getSource().sendSuccess(() -> Component.literal("Migration dry-run started"), true);
         return 1;
     }
@@ -151,70 +161,106 @@ public final class MigrationCommands {
         try {
             engine(ctx).startApply(server(ctx));
         } catch (IllegalStateException ex) {
-            ctx.getSource().sendFailure(Component.literal(ex.getMessage()));
-            return 0;
+            return fail(ctx, ex.getMessage());
         }
         ctx.getSource().sendSuccess(() -> Component.literal("Migration apply started"), true);
         return 1;
     }
 
     private static int pause(CommandContext<CommandSourceStack> ctx) {
-        engine(ctx).pause(server(ctx));
+        try {
+            engine(ctx).pause(server(ctx));
+        } catch (IllegalStateException ex) {
+            return fail(ctx, ex.getMessage());
+        }
         ctx.getSource().sendSuccess(() -> Component.literal("Migration paused"), true);
         return 1;
     }
 
     private static int resume(CommandContext<CommandSourceStack> ctx) {
-        engine(ctx).resume(server(ctx));
+        try {
+            engine(ctx).resume(server(ctx));
+        } catch (IllegalStateException ex) {
+            return fail(ctx, ex.getMessage());
+        }
         ctx.getSource().sendSuccess(() -> Component.literal("Migration resumed"), true);
         return 1;
     }
 
     private static int cancel(CommandContext<CommandSourceStack> ctx) {
-        engine(ctx).cancel(server(ctx));
+        try {
+            engine(ctx).cancel(server(ctx));
+        } catch (IllegalStateException ex) {
+            return fail(ctx, ex.getMessage());
+        }
         ctx.getSource().sendSuccess(() -> Component.literal("Migration cancelled (not rolled back)"), true);
         return 1;
     }
 
     private static int status(CommandContext<CommandSourceStack> ctx) {
-        MigrationEngine.MigrationStatus status = engine(ctx).status(server(ctx));
-        ctx.getSource().sendSuccess(
-                () -> Component.literal("Migration status: state=" + status.state()
-                        + " index=" + status.queueIndex() + "/" + status.queueTotal()
-                        + " blocks=" + status.counters().blocksReplaced()
-                        + " items=" + status.counters().itemStacksReplaced()),
-                false
-        );
-        return 1;
+        try {
+            MigrationEngine.MigrationStatus status = engine(ctx).status(server(ctx));
+            ctx.getSource().sendSuccess(
+                    () -> Component.literal("Migration status: state=" + status.state()
+                            + " index=" + status.queueIndex() + "/" + status.queueTotal()
+                            + " blocks=" + status.counters().blocksReplaced()
+                            + " items=" + status.counters().itemStacksReplaced()),
+                    false
+            );
+            return 1;
+        } catch (RuntimeException ex) {
+            return fail(ctx, ex.getMessage());
+        }
     }
 
     private static int verify(CommandContext<CommandSourceStack> ctx) {
-        var verdict = engine(ctx).verify(server(ctx));
-        ctx.getSource().sendSuccess(() -> Component.literal("Migration verify: " + verdict), true);
-        return 1;
+        try {
+            var verdict = engine(ctx).verify(server(ctx));
+            ctx.getSource().sendSuccess(() -> Component.literal("Migration verify: " + verdict), true);
+            return 1;
+        } catch (RuntimeException ex) {
+            return fail(ctx, ex.getMessage());
+        }
     }
 
     private static int arm(CommandContext<CommandSourceStack> ctx) {
-        engine(ctx).armMigration(server(ctx));
+        try {
+            engine(ctx).armMigration(server(ctx));
+        } catch (IllegalStateException ex) {
+            return fail(ctx, ex.getMessage());
+        }
         ctx.getSource().sendSuccess(() -> Component.literal("Lazy migration armed"), true);
         return 1;
     }
 
     private static int disarm(CommandContext<CommandSourceStack> ctx) {
-        engine(ctx).disarmMigration(server(ctx));
+        try {
+            engine(ctx).disarmMigration(server(ctx));
+        } catch (IllegalStateException ex) {
+            return fail(ctx, ex.getMessage());
+        }
         ctx.getSource().sendSuccess(() -> Component.literal("Lazy migration disarmed"), true);
         return 1;
     }
 
     private static int backupAck(CommandContext<CommandSourceStack> ctx) {
         String label = StringArgumentType.getString(ctx, "label");
-        engine(ctx).acknowledgeBackup(
-                server(ctx),
-                label,
-                ctx.getSource().getEntity() != null ? ctx.getSource().getEntity().getUUID() : null
-        );
+        try {
+            engine(ctx).acknowledgeBackup(
+                    server(ctx),
+                    label,
+                    ctx.getSource().getEntity() != null ? ctx.getSource().getEntity().getUUID() : null
+            );
+        } catch (IllegalStateException ex) {
+            return fail(ctx, ex.getMessage());
+        }
         ctx.getSource().sendSuccess(() -> Component.literal("Backup acknowledged: " + label), true);
         return 1;
+    }
+
+    private static int fail(CommandContext<CommandSourceStack> ctx, String message) {
+        ctx.getSource().sendFailure(Component.literal(message));
+        return 0;
     }
 
     private static void sendPlan(CommandContext<CommandSourceStack> ctx, MigrationPlan plan) {

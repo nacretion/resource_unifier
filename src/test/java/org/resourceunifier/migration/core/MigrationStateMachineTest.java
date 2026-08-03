@@ -28,4 +28,17 @@ class MigrationStateMachineTest {
         assertTrue(MigrationJobState.APPLY_RUNNING.isRunning());
         assertFalse(MigrationJobState.PAUSED.isRunning());
     }
+
+    @Test
+    void requirePlanPresentFromIdleMentionsPlanCommand() {
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
+                MigrationStateMachine.requirePlanPresent(MigrationJobState.IDLE));
+        assertTrue(ex.getMessage().contains("Migration plan required"));
+        assertTrue(ex.getMessage().contains("migrate plan"));
+    }
+
+    @Test
+    void requirePlanPresentAllowsPlanned() {
+        MigrationStateMachine.requirePlanPresent(MigrationJobState.PLANNED);
+    }
 }

@@ -61,7 +61,9 @@ public final class MigrationStateMachine {
 
     public static void requirePlanPresent(MigrationJobState state) {
         if (state == MigrationJobState.IDLE) {
-            throw new IllegalStateException("Migration plan required");
+            throw new IllegalStateException(
+                    "Migration plan required. Run /resourceunifier migrate plan loaded|radius <blocks>|dimension <id>|all first."
+            );
         }
     }
 

@@ -130,6 +130,7 @@ public final class MigrationEngine {
     }
 
     public void startDryRun(MinecraftServer server) {
+        ensureRestored(server);
         MigrationSavedData saved = MigrationSavedData.get(server);
         MigrationStateMachine.requirePlanPresent(saved.state());
         MigrationStateMachine.requireNotRunning(saved.state());
@@ -146,6 +147,7 @@ public final class MigrationEngine {
     }
 
     public void startApply(MinecraftServer server) {
+        ensureRestored(server);
         MigrationSavedData saved = MigrationSavedData.get(server);
         MigrationStateMachine.requirePlanPresent(saved.state());
         MigrationStateMachine.requireNotRunning(saved.state());
@@ -177,9 +179,19 @@ public final class MigrationEngine {
         telemetry.reset();
     }
 
+    private void ensureRestored(MinecraftServer server) {
+        try {
+            restoreFromSavedData(server);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to restore migration plan: " + ex.getMessage(), ex);
+        }
+    }
+
     private void resetQueueForRun(MigrationSavedData saved) {
         if (currentPlan == null) {
-            throw new IllegalStateException("Migration plan required");
+            throw new IllegalStateException(
+                    "Migration plan required. Run /resourceunifier migrate plan loaded|radius <blocks>|dimension <id>|all first."
+            );
         }
         this.queue = new MigrationQueue(currentPlan, 0);
         saved.setQueueIndex(0);
