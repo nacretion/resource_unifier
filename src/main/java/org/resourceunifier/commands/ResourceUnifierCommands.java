@@ -6,6 +6,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import org.resourceunifier.materials.MaterialServices;
+import org.resourceunifier.migration.commands.MigrationCommands;
 import org.resourceunifier.reporting.MappingAuditReport;
 import org.resourceunifier.unification.ReplacementMap;
 
@@ -17,12 +18,12 @@ public final class ResourceUnifierCommands {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(
-                Commands.literal("resourceunifier")
-                        .requires(source -> source.hasPermission(2))
-                        .then(Commands.literal("audit").executes(ResourceUnifierCommands::audit))
-                        .then(Commands.literal("mappings").executes(ResourceUnifierCommands::mappings))
-        );
+        var root = Commands.literal("resourceunifier")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("audit").executes(ResourceUnifierCommands::audit))
+                .then(Commands.literal("mappings").executes(ResourceUnifierCommands::mappings));
+        MigrationCommands.attach(root);
+        dispatcher.register(root);
     }
 
     private static int audit(CommandContext<CommandSourceStack> context) {

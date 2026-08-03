@@ -15,6 +15,12 @@ import org.resourceunifier.config.ResourceUnifierConfig;
 import org.resourceunifier.datagen.DataGenerators;
 import org.resourceunifier.materials.MaterialBootstrap;
 import org.resourceunifier.materials.MaterialServices;
+import org.resourceunifier.migration.core.MigrationServices;
+import org.resourceunifier.migration.storage.ItemEntityMigrationAdapter;
+import org.resourceunifier.migration.storage.NeoForgeItemHandlerMigrationAdapter;
+import org.resourceunifier.migration.storage.PlayerInventoryMigrationAdapter;
+import org.resourceunifier.migration.storage.StorageAdapterRegistry;
+import org.resourceunifier.migration.storage.VanillaContainerMigrationAdapter;
 import org.resourceunifier.registry.ModBlocks;
 import org.resourceunifier.registry.ModCreativeTabs;
 import org.resourceunifier.registry.ModItems;
@@ -48,6 +54,16 @@ public final class ResourceUnifierMod {
             MaterialServices.resolveRuntime(new RuntimeRegistryLookup());
             MappingAuditReport report = MappingAuditReport.from(MaterialServices.materialRegistry(), MaterialServices.replacementMap());
             report.logTo(LOGGER);
+
+            StorageAdapterRegistry registry = new StorageAdapterRegistry();
+            registry.register(new PlayerInventoryMigrationAdapter());
+            registry.register(new ItemEntityMigrationAdapter());
+            registry.register(new VanillaContainerMigrationAdapter());
+            registry.register(new NeoForgeItemHandlerMigrationAdapter());
+            MigrationServices.initialize(
+                    MigrationServices.createDefaultItemCanonicalizer(MaterialServices.replacementMap()),
+                    registry
+            );
         });
     }
 

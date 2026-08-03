@@ -10,9 +10,10 @@ authors="resource_unifier"
 description='''
 Unifies overlapping tech-mod resources onto canonical resource_unifier items and blocks.
 
-Current status: M1–M5.
-Registers canonical tin, tags/loot/vanilla recipes, removes foreign tin worldgen, and generates canonical tin ore.
-Does not rewrite tech-mod machine recipes, canonicalize ItemStacks, or migrate existing worlds yet.
+Current status: M1–M8.
+Canonical tin, tags/loot/vanilla recipes, unified new-chunk worldgen, ItemStack canonicalization,
+loaded-world migration, and a resumable saved-chunk migration queue with dry-run/verify.
+Does not rewrite tech-mod machine recipes, migrate AE2/QIO/InfiniteStorageCell, or hide JEI entries yet.
 '''
 
 [[dependencies.${mod_id}]]

@@ -217,6 +217,10 @@ public final class ReplacementMap {
         return mappingVersions;
     }
 
+    public String mappingHash() {
+        return MappingHash.compute(this);
+    }
+
     public int itemMappingCount() {
         return itemIds.size();
     }
