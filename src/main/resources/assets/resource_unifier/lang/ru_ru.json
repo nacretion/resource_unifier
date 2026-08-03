@@ -1,0 +1,11 @@
+{
+  "itemGroup.resource_unifier": "Унификатор ресурсов",
+  "block.resource_unifier.tin_ore": "Оловянная руда",
+  "block.resource_unifier.deepslate_tin_ore": "Глубинносланцевая оловянная руда",
+  "block.resource_unifier.tin_block": "Блок олова",
+  "block.resource_unifier.raw_tin_block": "Блок рудного олова",
+  "item.resource_unifier.raw_tin": "Рудное олово",
+  "item.resource_unifier.tin_ingot": "Оловянный слиток",
+  "item.resource_unifier.tin_nugget": "Оловянный самородок",
+  "item.resource_unifier.tin_dust": "Оловянная пыль"
+}

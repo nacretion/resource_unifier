@@ -1,5 +1,5 @@
 ### Gradle ###
-.gradle
+.gradle/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/**/build/
@@ -11,7 +11,6 @@ build/
 *.ipr
 out/
 !**/src/**/out/
-
 .run/
 
 ### Eclipse ###
@@ -26,8 +25,9 @@ out/
 bin/
 !**/src/**/bin/
 
-### VS Code ###
+### VS Code / Cursor ###
 .vscode/
+.cursor/
 
 ### Mac OS ###
 .DS_Store
@@ -38,3 +38,27 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+
+### CurseForge / local game data (never commit) ###
+mods/
+saves/
+logs/
+crash-reports/
+screenshots/
+resourcepacks/
+shaderpacks/
+config/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+### Local research / machine-specific paths ###
+local.properties
+*.local.json
+libs/
+research_local/
+
+### Backups ###
+*.bak
+*.backup
+*_backup/
+Full Industry*/

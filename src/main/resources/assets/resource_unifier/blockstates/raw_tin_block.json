@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "resource_unifier:block/raw_tin_block" }
+  }
+}

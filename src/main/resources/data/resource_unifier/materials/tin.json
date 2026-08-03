@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "mapping_version": 1,
+  "id": "tin",
+  "enabled": true,
+  "canonical": {
+    "ore": "resource_unifier:tin_ore",
+    "deepslate_ore": "resource_unifier:deepslate_tin_ore",
+    "raw_material": "resource_unifier:raw_tin",
+    "ingot": "resource_unifier:tin_ingot",
+    "nugget": "resource_unifier:tin_nugget",
+    "dust": "resource_unifier:tin_dust",
+    "storage_block": "resource_unifier:tin_block",
+    "raw_storage_block": "resource_unifier:raw_tin_block"
+  },
+  "foreign": {
+    "blocks": {
+      "mekanism:tin_ore": "resource_unifier:tin_ore",
+      "mekanism:deepslate_tin_ore": "resource_unifier:deepslate_tin_ore",
+      "mekanism:block_tin": "resource_unifier:tin_block",
+      "mekanism:block_raw_tin": "resource_unifier:raw_tin_block",
+      "modern_industrialization:tin_ore": "resource_unifier:tin_ore",
+      "modern_industrialization:deepslate_tin_ore": "resource_unifier:deepslate_tin_ore",
+      "modern_industrialization:tin_block": "resource_unifier:tin_block",
+      "modern_industrialization:raw_tin_block": "resource_unifier:raw_tin_block"
+    },
+    "items": {
+      "mekanism:raw_tin": "resource_unifier:raw_tin",
+      "mekanism:ingot_tin": "resource_unifier:tin_ingot",
+      "mekanism:nugget_tin": "resource_unifier:tin_nugget",
+      "mekanism:dust_tin": "resource_unifier:tin_dust",
+      "modern_industrialization:raw_tin": "resource_unifier:raw_tin",
+      "modern_industrialization:tin_ingot": "resource_unifier:tin_ingot",
+      "modern_industrialization:tin_nugget": "resource_unifier:tin_nugget",
+      "modern_industrialization:tin_dust": "resource_unifier:tin_dust",
+      "enderio:powdered_tin": "resource_unifier:tin_dust"
+    }
+  }
+}

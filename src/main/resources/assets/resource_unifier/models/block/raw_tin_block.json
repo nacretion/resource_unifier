@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": { "all": "resource_unifier:block/raw_tin_block" }
+}

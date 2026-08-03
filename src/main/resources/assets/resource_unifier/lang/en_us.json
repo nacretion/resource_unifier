@@ -1,0 +1,11 @@
+{
+  "itemGroup.resource_unifier": "Resource Unifier",
+  "block.resource_unifier.tin_ore": "Tin Ore",
+  "block.resource_unifier.deepslate_tin_ore": "Deepslate Tin Ore",
+  "block.resource_unifier.tin_block": "Block of Tin",
+  "block.resource_unifier.raw_tin_block": "Block of Raw Tin",
+  "item.resource_unifier.raw_tin": "Raw Tin",
+  "item.resource_unifier.tin_ingot": "Tin Ingot",
+  "item.resource_unifier.tin_nugget": "Tin Nugget",
+  "item.resource_unifier.tin_dust": "Tin Dust"
+}

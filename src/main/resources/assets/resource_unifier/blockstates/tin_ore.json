@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "resource_unifier:block/tin_ore" }
+  }
+}
