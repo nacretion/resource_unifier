@@ -47,7 +47,7 @@ crash-reports/
 screenshots/
 resourcepacks/
 shaderpacks/
-config/
+/config/
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
 
