@@ -6,13 +6,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import org.resourceunifier.ResourceUnifierMod;
 import org.resourceunifier.config.ResourceUnifierConfig;
 import org.resourceunifier.materials.MaterialServices;
 import org.resourceunifier.migration.chunk.ChunkBlockMigrator;
@@ -39,6 +37,7 @@ import java.util.UUID;
 
 public final class MigrationEngine {
     private static final Logger LOGGER = LogUtils.getLogger();
+    private static final long TELEMETRY_LOG_EVERY_TICKS = 200L;
 
     private MigrationPlan currentPlan;
     private MigrationQueue queue;
@@ -46,13 +45,21 @@ public final class MigrationEngine {
     private final Map<ResourceLocation, ChunkTicketManager> ticketManagers = new HashMap<>();
     private ChunkBlockMigrator.Cursor blockCursor = ChunkBlockMigrator.Cursor.START;
     private ChunkCoord currentChunk;
+    private boolean currentChunkStarted;
     private RetryPolicy retryPolicy = RetryPolicy.fromConfig();
     private final Map<ChunkCoord, Integer> chunkAttempts = new HashMap<>();
+    private final MigrationTelemetry telemetry = new MigrationTelemetry();
+    private long tickCounter;
+    private boolean restoredThisProcess;
+
+    public MigrationTelemetry telemetry() {
+        return telemetry;
+    }
 
     public MigrationPlan createPlanLoaded(MinecraftServer server) {
         WorldIdentity identity = worldIdentity(server);
         MigrationPlan plan = MigrationPlanBuilder.fromLoadedChunks(server, MaterialServices.replacementMap(), identity);
-        storePlan(server, plan);
+        storePlan(server, plan, MigrationSavedData.PlanKind.LOADED, "", 0, BlockPos.ZERO);
         return plan;
     }
 
@@ -65,7 +72,7 @@ public final class MigrationEngine {
                 center,
                 radiusBlocks
         );
-        storePlan(server, plan);
+        storePlan(server, plan, MigrationSavedData.PlanKind.RADIUS, "", radiusBlocks, center);
         return plan;
     }
 
@@ -77,7 +84,7 @@ public final class MigrationEngine {
                 identity,
                 dimension
         );
-        storePlan(server, plan);
+        storePlan(server, plan, MigrationSavedData.PlanKind.DIMENSION, dimension.toString(), 0, BlockPos.ZERO);
         return plan;
     }
 
@@ -88,11 +95,18 @@ public final class MigrationEngine {
                 MaterialServices.replacementMap(),
                 identity
         );
-        storePlan(server, plan);
+        storePlan(server, plan, MigrationSavedData.PlanKind.ALL, "", 0, BlockPos.ZERO);
         return plan;
     }
 
-    private void storePlan(MinecraftServer server, MigrationPlan plan) {
+    private void storePlan(
+            MinecraftServer server,
+            MigrationPlan plan,
+            MigrationSavedData.PlanKind kind,
+            String dimension,
+            int radiusBlocks,
+            BlockPos center
+    ) {
         MigrationSavedData saved = MigrationSavedData.get(server);
         MigrationStateMachine.validateTransition(saved.state(), MigrationJobState.PLANNED);
         this.currentPlan = plan;
@@ -102,6 +116,12 @@ public final class MigrationEngine {
         saved.setQueueIndex(0);
         saved.setState(MigrationJobState.PLANNED);
         saved.setCounters(new MigrationCounters());
+        saved.setPlanMetadata(kind, dimension, radiusBlocks, center.getX(), center.getY(), center.getZ());
+        saved.setCursors(0, 0);
+        saved.setActiveMode(MigrationMode.DRY_RUN);
+        currentChunk = null;
+        currentChunkStarted = false;
+        blockCursor = ChunkBlockMigrator.Cursor.START;
         try {
             MigrationReportWriter.writePlan(server, plan);
         } catch (IOException ex) {
@@ -116,10 +136,13 @@ public final class MigrationEngine {
         MigrationStateMachine.validateTransition(saved.state(), MigrationJobState.DRY_RUN_RUNNING);
         resetQueueForRun(saved);
         activeMode = MigrationMode.DRY_RUN;
+        saved.setActiveMode(activeMode);
         saved.setState(MigrationJobState.DRY_RUN_RUNNING);
         chunkAttempts.clear();
         blockCursor = ChunkBlockMigrator.Cursor.START;
         currentChunk = null;
+        currentChunkStarted = false;
+        telemetry.reset();
     }
 
     public void startApply(MinecraftServer server) {
@@ -145,10 +168,13 @@ public final class MigrationEngine {
         MigrationStateMachine.validateTransition(saved.state(), MigrationJobState.APPLY_RUNNING);
         resetQueueForRun(saved);
         activeMode = MigrationMode.APPLY;
+        saved.setActiveMode(activeMode);
         saved.setState(MigrationJobState.APPLY_RUNNING);
         chunkAttempts.clear();
         blockCursor = ChunkBlockMigrator.Cursor.START;
         currentChunk = null;
+        currentChunkStarted = false;
+        telemetry.reset();
     }
 
     private void resetQueueForRun(MigrationSavedData saved) {
@@ -158,12 +184,14 @@ public final class MigrationEngine {
         this.queue = new MigrationQueue(currentPlan, 0);
         saved.setQueueIndex(0);
         saved.setCounters(new MigrationCounters());
+        saved.setCursors(0, 0);
     }
 
     public void pause(MinecraftServer server) {
         MigrationSavedData saved = MigrationSavedData.get(server);
         MigrationStateMachine.requireRunning(saved.state());
         MigrationStateMachine.validateTransition(saved.state(), MigrationJobState.PAUSED);
+        persistCursor(saved);
         releaseAllTickets(server);
         saved.setState(MigrationJobState.PAUSED);
     }
@@ -189,6 +217,8 @@ public final class MigrationEngine {
         releaseAllTickets(server);
         saved.setState(MigrationJobState.CANCELLED);
         saved.setLastError("cancelled by operator");
+        currentChunk = null;
+        currentChunkStarted = false;
     }
 
     public MigrationStatus status(MinecraftServer server) {
@@ -225,6 +255,7 @@ public final class MigrationEngine {
             LOGGER.warn("Failed writing verify report", ex);
         }
 
+        releaseAllTickets(server);
         if (verdict == MigrationVerifyVerdict.VERIFIED_SUPPORTED_SCOPE
                 || verdict == MigrationVerifyVerdict.VERIFIED_WITH_UNSUPPORTED_STORAGES) {
             MigrationStateMachine.validateTransition(saved.state(), MigrationJobState.VERIFIED);
@@ -233,7 +264,91 @@ public final class MigrationEngine {
         return verdict;
     }
 
+    /**
+     * Rebuilds in-memory plan/queue from SavedData after a JVM restart.
+     * Safe to call repeatedly; only restores once per process unless forced.
+     */
+    public void restoreFromSavedData(MinecraftServer server) throws IOException {
+        if (restoredThisProcess && currentPlan != null) {
+            return;
+        }
+        MigrationSavedData saved = MigrationSavedData.get(server);
+        if (saved.state() == MigrationJobState.IDLE || saved.planKind() == MigrationSavedData.PlanKind.NONE) {
+            restoredThisProcess = true;
+            return;
+        }
+
+        String currentHash = MappingHash.compute(MaterialServices.replacementMap());
+        if (!saved.mappingHash().isEmpty() && !saved.mappingHash().equals(currentHash)) {
+            saved.setState(MigrationJobState.FAILED);
+            saved.setLastError("mapping hash changed after restart; cancel and replan required");
+            releaseAllTickets(server);
+            restoredThisProcess = true;
+            return;
+        }
+
+        currentPlan = rebuildPlan(server, saved);
+        queue = new MigrationQueue(currentPlan, saved.queueIndex());
+        activeMode = saved.activeMode();
+        blockCursor = new ChunkBlockMigrator.Cursor(saved.sectionCursor(), saved.blockCursor());
+        currentChunk = null;
+        currentChunkStarted = blockCursor.sectionIndex() > 0 || blockCursor.blockIndex() > 0;
+        if (currentChunkStarted && !queue.isComplete()) {
+            currentChunk = queue.peek().orElse(null);
+        }
+        restoredThisProcess = true;
+        LOGGER.info(
+                "Restored migration job state={} mode={} queueIndex={}/{} cursors={}:{}",
+                saved.state(),
+                activeMode,
+                saved.queueIndex(),
+                currentPlan.chunkCount(),
+                saved.sectionCursor(),
+                saved.blockCursor()
+        );
+    }
+
+    private MigrationPlan rebuildPlan(MinecraftServer server, MigrationSavedData saved) throws IOException {
+        WorldIdentity identity = worldIdentity(server);
+        return switch (saved.planKind()) {
+            case ALL -> MigrationPlanBuilder.fromAllExisting(server, MaterialServices.replacementMap(), identity);
+            case LOADED -> MigrationPlanBuilder.fromLoadedChunks(server, MaterialServices.replacementMap(), identity);
+            case DIMENSION -> MigrationPlanBuilder.fromDimension(
+                    server,
+                    MaterialServices.replacementMap(),
+                    identity,
+                    ResourceLocation.parse(saved.planDimension())
+            );
+            case RADIUS -> MigrationPlanBuilder.fromRadius(
+                    server,
+                    MaterialServices.replacementMap(),
+                    identity,
+                    new BlockPos(saved.planCenterX(), saved.planCenterY(), saved.planCenterZ()),
+                    saved.planRadiusBlocks()
+            );
+            case NONE -> throw new IllegalStateException("No plan metadata to rebuild");
+        };
+    }
+
+    public void onServerStopping(MinecraftServer server) {
+        MigrationSavedData saved = MigrationSavedData.get(server);
+        if (saved.state().isRunning() || saved.state() == MigrationJobState.PAUSED) {
+            persistCursor(saved);
+        }
+        releaseAllTickets(server);
+    }
+
     public void onServerTick(MinecraftServer server) {
+        try {
+            restoreFromSavedData(server);
+        } catch (IOException ex) {
+            LOGGER.error("Failed restoring migration job", ex);
+            MigrationSavedData.get(server).setState(MigrationJobState.FAILED);
+            MigrationSavedData.get(server).setLastError("restore failed: " + ex.getMessage());
+            releaseAllTickets(server);
+            return;
+        }
+
         MigrationSavedData saved = MigrationSavedData.get(server);
         if (!saved.state().isRunning()) {
             return;
@@ -245,93 +360,183 @@ public final class MigrationEngine {
         ensureQueue(saved);
         MigrationContext context = createContext(server, activeMode);
         context.timeBudget().beginTick();
+        tickCounter++;
+
+        int chunksStartedThisTick = 0;
+        int chunksCompletedThisTick = 0;
+        int sectionsBefore = context.timeBudget().sectionsConsumed();
+        int blocksBefore = context.timeBudget().blocksConsumed();
+        int itemsBefore = context.timeBudget().itemStacksConsumed();
 
         if (queue.isComplete()) {
             completeJob(server, saved, context);
+            recordTick(context, 0, 0, sectionsBefore, blocksBefore, itemsBefore);
             return;
         }
 
-        if (!context.timeBudget().tryConsumeChunk()) {
-            return;
-        }
-
-        Optional<ChunkCoord> next = queue.peek();
-        if (next.isEmpty()) {
-            completeJob(server, saved, context);
-            return;
-        }
-
-        ChunkCoord coord = next.get();
-        ServerLevel level = resolveLevel(server, coord.dimension());
-        if (level == null) {
-            queue.next();
-            saved.setQueueIndex(queue.index());
-            return;
-        }
-
-        ChunkTicketManager tickets = ticketManagers.computeIfAbsent(
-                coord.dimension(),
-                id -> new ChunkTicketManager(level, ResourceUnifierConfig.MIGRATION_MAX_LOADED_CHUNKS.get())
-        );
-
-        ChunkPos chunkPos = new ChunkPos(coord.chunkX(), coord.chunkZ());
-        boolean hadChunk = level.getChunkSource().hasChunk(chunkPos.x, chunkPos.z);
-
-        if (!tickets.acquire(chunkPos)) {
-            return;
-        }
-
-        try {
-            ChunkAccess access = level.getChunkSource().getChunk(chunkPos.x, chunkPos.z, ChunkStatus.FULL, true);
-            if (!(access instanceof LevelChunk chunk)) {
-                context.counters().incrementChunksSkipped();
-                queue.next();
-                saved.setQueueIndex(queue.index());
-                return;
+        while (!queue.isComplete() && !context.timeBudget().anyLimitReached()) {
+            Optional<ChunkCoord> next = queue.peek();
+            if (next.isEmpty()) {
+                break;
             }
 
-            if (!hadChunk && chunk.getHighestFilledSectionIndex() < 0) {
-                context.counters().incrementUnexpectedGeneratedChunks();
-                saved.setState(MigrationJobState.FAILED);
-                saved.setLastError("unexpected chunk generation at " + chunkPos);
-                releaseAllTickets(server);
-                return;
-            }
-
-            blockCursor = ChunkBlockMigrator.migrate(chunk, context, blockCursor);
-            if (blockCursor.sectionIndex() >= chunk.getSections().length) {
-                ChunkStorageMigrator.migrateChunk(chunk, context);
-                if (!context.dryRun()) {
-                    chunk.setUnsaved(true);
+            ChunkCoord coord = next.get();
+            boolean continuing = currentChunkStarted && coord.equals(currentChunk);
+            if (!continuing) {
+                if (!context.timeBudget().tryConsumeChunkStart()) {
+                    break;
                 }
+                chunksStartedThisTick++;
+                currentChunk = coord;
+                currentChunkStarted = true;
                 blockCursor = ChunkBlockMigrator.Cursor.START;
+            }
+
+            ServerLevel level = resolveLevel(server, coord.dimension());
+            if (level == null) {
                 queue.next();
                 saved.setQueueIndex(queue.index());
-                context.counters().incrementChunksProcessed();
-
-                long processed = saved.counters().chunksProcessed() + 1;
-                if (processed % ResourceUnifierConfig.MIGRATION_CHECKPOINT_EVERY_CHUNKS.get() == 0) {
-                    saved.setCounters(context.counters());
-                }
+                currentChunk = null;
+                currentChunkStarted = false;
+                continue;
             }
-        } catch (RuntimeException ex) {
-            int attempt = chunkAttempts.merge(coord, 1, Integer::sum);
-            if (retryPolicy.shouldRetry(attempt)) {
-                LOGGER.warn("Retrying chunk {} after error: {}", coord, ex.getMessage());
-            } else {
+
+            ChunkTicketManager tickets = ticketManagers.computeIfAbsent(
+                    coord.dimension(),
+                    id -> new ChunkTicketManager(level, ResourceUnifierConfig.MIGRATION_MAX_LOADED_MIGRATION_CHUNKS.get())
+            );
+
+            ChunkPos chunkPos = new ChunkPos(coord.chunkX(), coord.chunkZ());
+            if (!tickets.ensure(chunkPos)) {
+                context.timeBudget().markTicketsExhausted();
+                break;
+            }
+
+            boolean hadChunk = level.getChunkSource().hasChunk(chunkPos.x, chunkPos.z);
+            try {
+                ChunkAccess access = level.getChunkSource().getChunk(chunkPos.x, chunkPos.z, ChunkStatus.FULL, true);
+                if (!(access instanceof LevelChunk chunk)) {
+                    context.counters().incrementChunksSkipped();
+                    tickets.release(chunkPos);
+                    queue.next();
+                    saved.setQueueIndex(queue.index());
+                    currentChunk = null;
+                    currentChunkStarted = false;
+                    continue;
+                }
+
+                if (!hadChunk && chunk.getHighestFilledSectionIndex() < 0) {
+                    context.counters().incrementUnexpectedGeneratedChunks();
+                    saved.setState(MigrationJobState.FAILED);
+                    saved.setLastError("unexpected chunk generation at " + chunkPos);
+                    releaseAllTickets(server);
+                    break;
+                }
+
+                blockCursor = ChunkBlockMigrator.migrate(chunk, context, blockCursor);
+                persistCursor(saved);
+
+                if (blockCursor.sectionIndex() >= chunk.getSections().length) {
+                    ChunkStorageMigrator.migrateChunk(chunk, context);
+                    if (!context.dryRun()) {
+                        chunk.setUnsaved(true);
+                    }
+                    blockCursor = ChunkBlockMigrator.Cursor.START;
+                    saved.setCursors(0, 0);
+                    tickets.release(chunkPos);
+                    queue.next();
+                    saved.setQueueIndex(queue.index());
+                    context.counters().incrementChunksProcessed();
+                    chunksCompletedThisTick++;
+                    currentChunk = null;
+                    currentChunkStarted = false;
+
+                    long processed = context.counters().chunksProcessed();
+                    if (processed % ResourceUnifierConfig.MIGRATION_CHECKPOINT_EVERY_CHUNKS.get() == 0) {
+                        saved.setCounters(context.counters());
+                    }
+                } else {
+                    // Budget exhausted mid-chunk: keep ticket, continue next tick.
+                    break;
+                }
+
+                // Invariant: defaults allow at most one new chunk start per tick.
+                if (chunksStartedThisTick >= context.timeBudget().maxChunks()) {
+                    break;
+                }
+            } catch (RuntimeException ex) {
+                int attempt = chunkAttempts.merge(coord, 1, Integer::sum);
+                if (retryPolicy.shouldRetry(attempt)) {
+                    LOGGER.warn("Retrying chunk {} after error: {}", coord, ex.getMessage());
+                    break;
+                }
                 LOGGER.error("Skipping chunk {} after retries", coord, ex);
+                tickets.release(chunkPos);
                 queue.next();
                 saved.setQueueIndex(queue.index());
                 context.counters().incrementChunksSkipped();
+                currentChunk = null;
+                currentChunkStarted = false;
+                blockCursor = ChunkBlockMigrator.Cursor.START;
+                saved.setCursors(0, 0);
             }
-        } finally {
-            tickets.release(chunkPos);
+        }
+
+        if (queue.isComplete() && saved.state().isRunning()) {
+            completeJob(server, saved, context);
+        }
+
+        recordTick(context, chunksStartedThisTick, chunksCompletedThisTick, sectionsBefore, blocksBefore, itemsBefore);
+    }
+
+    private void recordTick(
+            MigrationContext context,
+            int chunksStartedThisTick,
+            int chunksCompletedThisTick,
+            int sectionsBefore,
+            int blocksBefore,
+            int itemsBefore
+    ) {
+        TimeBudget budget = context.timeBudget();
+        int sectionsDelta = budget.sectionsConsumed() - sectionsBefore;
+        int blocksDelta = budget.blocksConsumed() - blocksBefore;
+        int itemsDelta = budget.itemStacksConsumed() - itemsBefore;
+        long workUnits = chunksStartedThisTick + chunksCompletedThisTick + sectionsDelta + blocksDelta + itemsDelta;
+        int activeTickets = ticketManagers.values().stream().mapToInt(ChunkTicketManager::activeCount).sum();
+        BudgetExhaustionReason reason = savedRunningReason(context, budget);
+        MigrationTelemetry.TickSnapshot snapshot = new MigrationTelemetry.TickSnapshot(
+                tickCounter,
+                workUnits,
+                chunksStartedThisTick,
+                chunksCompletedThisTick,
+                Math.max(0, sectionsDelta),
+                Math.max(0, blocksDelta),
+                Math.max(0, itemsDelta),
+                budget.elapsedNanos(),
+                activeTickets,
+                reason
+        );
+        telemetry.recordTick(snapshot);
+        telemetry.logAggregateIfDue(TELEMETRY_LOG_EVERY_TICKS);
+    }
+
+    private BudgetExhaustionReason savedRunningReason(MigrationContext context, TimeBudget budget) {
+        if (!context.server().isRunning()) {
+            return BudgetExhaustionReason.NOT_RUNNING;
+        }
+        return budget.lastReason();
+    }
+
+    private void persistCursor(MigrationSavedData saved) {
+        saved.setCursors(blockCursor.sectionIndex(), blockCursor.blockIndex());
+        if (queue != null) {
+            saved.setQueueIndex(queue.index());
         }
     }
 
     public void onChunkLoad(ServerLevel level, LevelChunk chunk) {
         if (!ResourceUnifierConfig.MIGRATION_ENABLED.get()
-                || !ResourceUnifierConfig.MIGRATION_LAZY_ENABLED.get()) {
+                || !ResourceUnifierConfig.MIGRATION_LAZY_MIGRATION_ENABLED.get()) {
             return;
         }
         MigrationSavedData saved = MigrationSavedData.get(level.getServer());
@@ -382,6 +587,9 @@ public final class MigrationEngine {
         MigrationStateMachine.validateTransition(saved.state(), MigrationJobState.COMPLETED);
         saved.setState(MigrationJobState.COMPLETED);
         saved.setCounters(context.counters());
+        saved.setCursors(0, 0);
+        currentChunk = null;
+        currentChunkStarted = false;
         try {
             if (activeMode == MigrationMode.DRY_RUN) {
                 MigrationReportWriter.writeDryRun(server, context.counters(), saved.state(), worldIdentity(server));
@@ -404,13 +612,17 @@ public final class MigrationEngine {
         ticketManagers.clear();
     }
 
+    public int activeTicketCount() {
+        return ticketManagers.values().stream().mapToInt(ChunkTicketManager::activeCount).sum();
+    }
+
     private MigrationContext createContext(MinecraftServer server, MigrationMode mode) {
         return createContext(server, mode, MigrationSavedData.get(server).counters());
     }
 
     private MigrationContext createContext(MinecraftServer server, MigrationMode mode, MigrationCounters counters) {
         TimeBudget budget = new TimeBudget(
-                ResourceUnifierConfig.MIGRATION_MAX_MS_PER_TICK.get(),
+                ResourceUnifierConfig.MIGRATION_MAX_MILLISECONDS_PER_TICK.get(),
                 ResourceUnifierConfig.MIGRATION_MAX_BLOCKS_PER_TICK.get(),
                 ResourceUnifierConfig.MIGRATION_MAX_SECTIONS_PER_TICK.get(),
                 ResourceUnifierConfig.MIGRATION_MAX_ITEM_STACKS_PER_TICK.get(),

@@ -54,6 +54,18 @@ runs {
             systemProperty 'resource_unifier.migrationIntegration.seed', findProperty('migrationIntegrationSeed') ?: '42424242'
             systemProperty 'resource_unifier.migration.testBypassBackup', 'true'
         }
+        if (findProperty('migrationRestart') == 'true') {
+            systemProperty 'resource_unifier.migrationRestart', 'true'
+            systemProperty 'resource_unifier.migrationRestartPhase', findProperty('migrationRestartPhase') ?: '1'
+            systemProperty 'resource_unifier.migrationRestart.partialTicks', findProperty('migrationRestartPartialTicks') ?: '12'
+            systemProperty 'resource_unifier.migration.testBypassBackup', 'true'
+            systemProperty 'resource_unifier.migration.telemetry.everyTick', 'true'
+        }
+        if (findProperty('migrationSchedulerTest') == 'true') {
+            systemProperty 'resource_unifier.migrationSchedulerTest', 'true'
+            systemProperty 'resource_unifier.migration.testBypassBackup', 'true'
+            systemProperty 'resource_unifier.migration.telemetry.everyTick', 'true'
+        }
     }
 
     gameTestServer {
@@ -143,11 +155,40 @@ motd=Resource Unifier Migration Integration
     }
 }
 
+tasks.register('prepareMigrationRestart') {
+    doLast {
+        def runDir = file('run/server')
+        runDir.mkdirs()
+        new File(runDir, 'server.properties').text = """
+# Generated for resource_unifier migration restart — do not point at user saves/
+level-seed=42424242
+level-name=resource_unifier_migration_restart
+gamemode=creative
+difficulty=peaceful
+spawn-protection=0
+max-tick-time=-1
+online-mode=false
+spawn-monsters=false
+spawn-animals=false
+spawn-npcs=false
+allow-nether=false
+motd=Resource Unifier Migration Restart
+""".stripIndent()
+        new File(runDir, 'eula.txt').text = 'eula=true\n'
+    }
+}
+
 tasks.configureEach { task ->
     if (task.name == 'runServer' && findProperty('worldgenScan') == 'true') {
         task.dependsOn 'prepareWorldgenScan'
     }
     if (task.name == 'runServer' && findProperty('migrationIntegration') == 'true') {
+        task.dependsOn 'prepareMigrationIntegration'
+    }
+    if (task.name == 'runServer' && findProperty('migrationRestart') == 'true') {
+        task.dependsOn 'prepareMigrationRestart'
+    }
+    if (task.name == 'runServer' && findProperty('migrationSchedulerTest') == 'true') {
         task.dependsOn 'prepareMigrationIntegration'
     }
 }

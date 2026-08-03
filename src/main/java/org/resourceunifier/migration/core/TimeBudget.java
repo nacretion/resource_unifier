@@ -3,6 +3,7 @@ package org.resourceunifier.migration.core;
 /**
  * Per-tick migration budget. {@link #exhausted()} is time-only so that consuming a chunk
  * allowance does not prevent section/block work inside that chunk.
+ * Chunk starts are counted separately from continuing an in-progress chunk.
  */
 public final class TimeBudget {
     private final long maxMillisecondsPerTick;
@@ -16,6 +17,7 @@ public final class TimeBudget {
     private int sectionsConsumed;
     private int itemStacksConsumed;
     private int chunksConsumed;
+    private BudgetExhaustionReason lastReason = BudgetExhaustionReason.NONE;
 
     public TimeBudget(
             long maxMillisecondsPerTick,
@@ -37,10 +39,16 @@ public final class TimeBudget {
         sectionsConsumed = 0;
         itemStacksConsumed = 0;
         chunksConsumed = 0;
+        lastReason = BudgetExhaustionReason.NONE;
     }
 
     public boolean tryConsumeBlock() {
-        if (timeExhausted() || blocksConsumed >= maxBlocks) {
+        if (timeExhausted()) {
+            lastReason = BudgetExhaustionReason.TIME;
+            return false;
+        }
+        if (blocksConsumed >= maxBlocks) {
+            lastReason = BudgetExhaustionReason.BLOCKS;
             return false;
         }
         blocksConsumed++;
@@ -48,7 +56,12 @@ public final class TimeBudget {
     }
 
     public boolean tryConsumeSection() {
-        if (timeExhausted() || sectionsConsumed >= maxSections) {
+        if (timeExhausted()) {
+            lastReason = BudgetExhaustionReason.TIME;
+            return false;
+        }
+        if (sectionsConsumed >= maxSections) {
+            lastReason = BudgetExhaustionReason.SECTIONS;
             return false;
         }
         sectionsConsumed++;
@@ -56,19 +69,38 @@ public final class TimeBudget {
     }
 
     public boolean tryConsumeItemStack() {
-        if (timeExhausted() || itemStacksConsumed >= maxItemStacks) {
+        if (timeExhausted()) {
+            lastReason = BudgetExhaustionReason.TIME;
+            return false;
+        }
+        if (itemStacksConsumed >= maxItemStacks) {
+            lastReason = BudgetExhaustionReason.ITEM_STACKS;
             return false;
         }
         itemStacksConsumed++;
         return true;
     }
 
-    public boolean tryConsumeChunk() {
-        if (timeExhausted() || chunksConsumed >= maxChunks) {
+    /**
+     * Consumes one "new chunk start" allowance. Continuing an in-progress chunk must not call this.
+     */
+    public boolean tryConsumeChunkStart() {
+        if (timeExhausted()) {
+            lastReason = BudgetExhaustionReason.TIME;
+            return false;
+        }
+        if (chunksConsumed >= maxChunks) {
+            lastReason = BudgetExhaustionReason.CHUNKS;
             return false;
         }
         chunksConsumed++;
         return true;
+    }
+
+    /** @deprecated use {@link #tryConsumeChunkStart()} */
+    @Deprecated
+    public boolean tryConsumeChunk() {
+        return tryConsumeChunkStart();
     }
 
     public boolean exhausted() {
@@ -88,6 +120,36 @@ public final class TimeBudget {
         return elapsedMs >= maxMillisecondsPerTick;
     }
 
+    public long elapsedNanos() {
+        return System.nanoTime() - tickStartedAt;
+    }
+
+    public BudgetExhaustionReason lastReason() {
+        if (lastReason != BudgetExhaustionReason.NONE) {
+            return lastReason;
+        }
+        if (timeExhausted()) {
+            return BudgetExhaustionReason.TIME;
+        }
+        if (chunksConsumed >= maxChunks) {
+            return BudgetExhaustionReason.CHUNKS;
+        }
+        if (sectionsConsumed >= maxSections) {
+            return BudgetExhaustionReason.SECTIONS;
+        }
+        if (blocksConsumed >= maxBlocks) {
+            return BudgetExhaustionReason.BLOCKS;
+        }
+        if (itemStacksConsumed >= maxItemStacks) {
+            return BudgetExhaustionReason.ITEM_STACKS;
+        }
+        return BudgetExhaustionReason.NONE;
+    }
+
+    public void markTicketsExhausted() {
+        lastReason = BudgetExhaustionReason.TICKETS;
+    }
+
     public int blocksConsumed() {
         return blocksConsumed;
     }
@@ -102,5 +164,13 @@ public final class TimeBudget {
 
     public int chunksConsumed() {
         return chunksConsumed;
+    }
+
+    public int maxChunks() {
+        return maxChunks;
+    }
+
+    public long maxMillisecondsPerTick() {
+        return maxMillisecondsPerTick;
     }
 }

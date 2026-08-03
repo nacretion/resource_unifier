@@ -32,8 +32,21 @@ public final class ChunkTicketManager {
         return active.size() < maxConcurrent;
     }
 
+    /**
+     * Ensures a migration ticket is held for {@code pos}. Already-held tickets succeed without counting as a new acquire.
+     */
+    public boolean ensure(ChunkPos pos) {
+        if (active.contains(pos)) {
+            return true;
+        }
+        return acquire(pos);
+    }
+
     public boolean acquire(ChunkPos pos) {
-        if (!canAcquire() || active.contains(pos)) {
+        if (active.contains(pos)) {
+            return true;
+        }
+        if (!canAcquire()) {
             return false;
         }
         ServerChunkCache cache = level.getChunkSource();
@@ -53,6 +66,9 @@ public final class ChunkTicketManager {
         for (ChunkPos pos : Set.copyOf(active)) {
             release(pos);
         }
+        if (!active.isEmpty()) {
+            LOGGER.warn("Migration tickets remaining after releaseAll: {}", active.size());
+        }
         active.clear();
     }
 
@@ -62,5 +78,9 @@ public final class ChunkTicketManager {
 
     public int activeCount() {
         return active.size();
+    }
+
+    public int maxConcurrent() {
+        return maxConcurrent;
     }
 }

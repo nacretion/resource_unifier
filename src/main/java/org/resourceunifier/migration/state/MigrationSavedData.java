@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.resourceunifier.migration.core.MigrationCounters;
 import org.resourceunifier.migration.core.MigrationJobState;
+import org.resourceunifier.migration.core.MigrationMode;
 import org.resourceunifier.migration.core.UnsupportedStorageRecord;
 
 import java.time.Instant;
@@ -33,6 +34,21 @@ public final class MigrationSavedData extends SavedData {
     private int blockCursor;
     private String worldIdentityId = "";
     private String lastError = "";
+    private PlanKind planKind = PlanKind.NONE;
+    private String planDimension = "";
+    private int planRadiusBlocks;
+    private int planCenterX;
+    private int planCenterY;
+    private int planCenterZ;
+    private MigrationMode activeMode = MigrationMode.DRY_RUN;
+
+    public enum PlanKind {
+        NONE,
+        ALL,
+        LOADED,
+        RADIUS,
+        DIMENSION
+    }
 
     public record BackupAcknowledgement(
             String label,
@@ -69,6 +85,13 @@ public final class MigrationSavedData extends SavedData {
         data.blockCursor = tag.getInt("blockCursor");
         data.worldIdentityId = tag.getString("worldIdentityId");
         data.lastError = tag.getString("lastError");
+        data.planKind = parsePlanKind(tag.getString("planKind"));
+        data.planDimension = tag.getString("planDimension");
+        data.planRadiusBlocks = tag.getInt("planRadiusBlocks");
+        data.planCenterX = tag.getInt("planCenterX");
+        data.planCenterY = tag.getInt("planCenterY");
+        data.planCenterZ = tag.getInt("planCenterZ");
+        data.activeMode = parseMode(tag.getString("activeMode"));
         data.counters = loadCounters(tag.getCompound("counters"));
         if (tag.contains("backupAck")) {
             CompoundTag ack = tag.getCompound("backupAck");
@@ -88,6 +111,22 @@ public final class MigrationSavedData extends SavedData {
             return MigrationJobState.valueOf(value);
         } catch (IllegalArgumentException ex) {
             return MigrationJobState.IDLE;
+        }
+    }
+
+    private static PlanKind parsePlanKind(String value) {
+        try {
+            return PlanKind.valueOf(value);
+        } catch (IllegalArgumentException | NullPointerException ex) {
+            return PlanKind.NONE;
+        }
+    }
+
+    private static MigrationMode parseMode(String value) {
+        try {
+            return MigrationMode.valueOf(value);
+        } catch (IllegalArgumentException | NullPointerException ex) {
+            return MigrationMode.DRY_RUN;
         }
     }
 
@@ -141,6 +180,13 @@ public final class MigrationSavedData extends SavedData {
         tag.putInt("blockCursor", blockCursor);
         tag.putString("worldIdentityId", worldIdentityId);
         tag.putString("lastError", lastError);
+        tag.putString("planKind", planKind.name());
+        tag.putString("planDimension", planDimension);
+        tag.putInt("planRadiusBlocks", planRadiusBlocks);
+        tag.putInt("planCenterX", planCenterX);
+        tag.putInt("planCenterY", planCenterY);
+        tag.putInt("planCenterZ", planCenterZ);
+        tag.putString("activeMode", activeMode.name());
         tag.put("counters", saveCounters(counters));
         backupAcknowledgement.ifPresent(ack -> tag.put("backupAck", saveAck(ack)));
         return tag;
@@ -225,6 +271,56 @@ public final class MigrationSavedData extends SavedData {
 
     public String lastError() {
         return lastError;
+    }
+
+    public PlanKind planKind() {
+        return planKind;
+    }
+
+    public String planDimension() {
+        return planDimension;
+    }
+
+    public int planRadiusBlocks() {
+        return planRadiusBlocks;
+    }
+
+    public int planCenterX() {
+        return planCenterX;
+    }
+
+    public int planCenterY() {
+        return planCenterY;
+    }
+
+    public int planCenterZ() {
+        return planCenterZ;
+    }
+
+    public MigrationMode activeMode() {
+        return activeMode;
+    }
+
+    public void setPlanMetadata(
+            PlanKind kind,
+            String dimension,
+            int radiusBlocks,
+            int centerX,
+            int centerY,
+            int centerZ
+    ) {
+        this.planKind = kind;
+        this.planDimension = dimension == null ? "" : dimension;
+        this.planRadiusBlocks = radiusBlocks;
+        this.planCenterX = centerX;
+        this.planCenterY = centerY;
+        this.planCenterZ = centerZ;
+        setDirty();
+    }
+
+    public void setActiveMode(MigrationMode activeMode) {
+        this.activeMode = activeMode;
+        setDirty();
     }
 
     public void setState(MigrationJobState state) {
