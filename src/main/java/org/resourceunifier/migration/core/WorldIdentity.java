@@ -1,6 +1,5 @@
 package org.resourceunifier.migration.core;
 
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
 import java.nio.charset.StandardCharsets;
@@ -9,6 +8,10 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Objects;
 
+/**
+ * Stable identity for a save (overworld display name + seed fingerprint).
+ * Kept as a top-level type so migration commands never depend on a missing nested/synthetic class.
+ */
 public record WorldIdentity(String levelName, String seedFingerprint, String id) {
     private static final String PREFIX = "ru:";
 

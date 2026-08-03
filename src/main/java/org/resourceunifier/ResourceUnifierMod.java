@@ -53,6 +53,7 @@ public final class ResourceUnifierMod {
 
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            verifyMigrationCoreClasses();
             MaterialServices.resolveRuntime(new RuntimeRegistryLookup());
             MappingAuditReport report = MappingAuditReport.from(MaterialServices.materialRegistry(), MaterialServices.replacementMap());
             report.logTo(LOGGER);
@@ -112,5 +113,25 @@ public final class ResourceUnifierMod {
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
         ResourceUnifierCommands.register(event.getDispatcher());
+    }
+
+    /**
+     * Eagerly resolves migration core types so a broken/incomplete JAR fails at setup
+     * with a clear log line instead of as an uncaught {@link NoClassDefFoundError} mid-command.
+     */
+    private static void verifyMigrationCoreClasses() {
+        try {
+            Class.forName(
+                    "org.resourceunifier.migration.core.WorldIdentity",
+                    true,
+                    ResourceUnifierMod.class.getClassLoader()
+            );
+        } catch (Throwable t) {
+            LOGGER.error(
+                    "resource_unifier JAR is missing or cannot load WorldIdentity — "
+                            + "rebuild/reinstall the mod before using migration commands",
+                    t
+            );
+        }
     }
 }
