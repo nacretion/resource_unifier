@@ -64,7 +64,8 @@ public final class MappingAuditReport {
     }
 
     public void logTo(Logger logger) {
-        boolean logMissing = ResourceUnifierConfig.LOG_MISSING_FOREIGN_ENTRIES.getAsBoolean();
+        boolean logMissing = !ResourceUnifierConfig.SPEC.isLoaded()
+                || ResourceUnifierConfig.LOG_MISSING_FOREIGN_ENTRIES.getAsBoolean();
         for (String line : lines) {
             if (line.contains("MISSING")) {
                 if (logMissing) {

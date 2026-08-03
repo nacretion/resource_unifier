@@ -19,6 +19,7 @@ sourceSets.main.resources {
 
 repositories {
     mavenCentral()
+    maven { url = 'https://modmaven.dev/' }
 }
 
 base {
@@ -42,6 +43,11 @@ runs {
     server {
         systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         argument '--nogui'
+        if (findProperty('worldgenScan') == 'true') {
+            systemProperty 'resource_unifier.worldgenScan', 'true'
+            systemProperty 'resource_unifier.worldgenScan.chunks', findProperty('worldgenScanChunks') ?: '256'
+            systemProperty 'resource_unifier.worldgenScan.seed', findProperty('worldgenScanSeed') ?: '42424242'
+        }
     }
 
     gameTestServer {
@@ -65,12 +71,52 @@ dependencies {
     // Optional JEI API only — not required at runtime; JEI integration itself is deferred past M2.
     // compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
 
+    // Optional foreign tech mods for worldgenScan / gameTestServer only (mod still runs without them).
+    def millenaireMods = file("${rootProject.projectDir}/../mods")
+    localRuntime files(
+            "${millenaireMods}/Mekanism-1.21.1-10.7.19.85.jar",
+            "${millenaireMods}/Modern-Industrialization-2.5.5.jar",
+            "${millenaireMods}/guideme-21.1.17.jar"
+    )
+
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.named('test', Test).configure {
     useJUnitPlatform()
+}
+
+// Prepares an isolated server universe for -PworldgenScan=true (never touches user saves/).
+tasks.register('prepareWorldgenScan') {
+    doLast {
+        def runDir = file('run/server')
+        runDir.mkdirs()
+        def props = new File(runDir, 'server.properties')
+        def seed = (findProperty('worldgenScanSeed') ?: '42424242') as String
+        props.text = """
+# Generated for resource_unifier worldgen scan — do not point at user saves/
+level-seed=${seed}
+level-name=resource_unifier_worldgen_scan
+gamemode=creative
+difficulty=peaceful
+spawn-protection=0
+max-tick-time=-1
+online-mode=false
+spawn-monsters=false
+spawn-animals=false
+spawn-npcs=false
+allow-nether=false
+motd=Resource Unifier Worldgen Scan
+""".stripIndent()
+        new File(runDir, 'eula.txt').text = 'eula=true\n'
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name == 'runServer' && findProperty('worldgenScan') == 'true') {
+        task.dependsOn 'prepareWorldgenScan'
+    }
 }
 
 tasks.withType(ProcessResources).configureEach {

@@ -12,6 +12,7 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraft.world.item.CreativeModeTabs;
 import org.resourceunifier.commands.ResourceUnifierCommands;
 import org.resourceunifier.config.ResourceUnifierConfig;
+import org.resourceunifier.datagen.DataGenerators;
 import org.resourceunifier.materials.MaterialBootstrap;
 import org.resourceunifier.materials.MaterialServices;
 import org.resourceunifier.registry.ModBlocks;
@@ -31,6 +32,7 @@ public final class ResourceUnifierMod {
 
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::addCreative);
+        modEventBus.addListener(DataGenerators::gatherData);
 
         ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);

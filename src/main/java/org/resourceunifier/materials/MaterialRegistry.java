@@ -47,6 +47,10 @@ public final class MaterialRegistry {
 
     private static boolean isMaterialEnabledInConfig(MaterialId id) {
         if ("tin".equals(id.value())) {
+            // Config is not available during datagen / early mod construction.
+            if (!ResourceUnifierConfig.SPEC.isLoaded()) {
+                return true;
+            }
             return ResourceUnifierConfig.ENABLE_TIN.getAsBoolean();
         }
         return true;

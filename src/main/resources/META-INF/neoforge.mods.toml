@@ -10,8 +10,9 @@ authors="resource_unifier"
 description='''
 Unifies overlapping tech-mod resources onto canonical resource_unifier items and blocks.
 
-Current status: M1–M2 only.
-Does not disable foreign worldgen, rewrite recipes, or migrate existing worlds yet.
+Current status: M1–M5.
+Registers canonical tin, tags/loot/vanilla recipes, removes foreign tin worldgen, and generates canonical tin ore.
+Does not rewrite tech-mod machine recipes, canonicalize ItemStacks, or migrate existing worlds yet.
 '''
 
 [[dependencies.${mod_id}]]
@@ -25,5 +26,19 @@ side="BOTH"
 modId="minecraft"
 type="required"
 versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="mekanism"
+type="optional"
+versionRange="[10.7.19,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="modern_industrialization"
+type="optional"
+versionRange="[2.5.5,)"
 ordering="NONE"
 side="BOTH"
