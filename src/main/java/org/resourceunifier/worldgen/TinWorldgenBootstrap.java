@@ -32,7 +32,7 @@ import java.util.List;
 /**
  * Canonical tin ore worldgen bootstrap (Mekanism large-like profile; not Mek+MI sum).
  *
- * <p>Balance: size=9, count=12, trapezoid Y=-32..72, discard=0. 
+ * <p>Balance: size=9, count=12, trapezoid Y=-32..72, discard=0.
  */
 public final class TinWorldgenBootstrap {
     public static final int VEIN_SIZE = 9;

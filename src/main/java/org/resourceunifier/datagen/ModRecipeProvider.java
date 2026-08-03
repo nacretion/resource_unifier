@@ -63,7 +63,7 @@ public final class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_raw_tin_block", has(CommonTinTags.ITEM_STORAGE_BLOCKS_RAW_TIN))
                 .save(output, TinRecipeIds.BLOCK_TO_RAW);
 
-        // Cooking — Mekanism-aligned XP/time profile .
+        // Cooking — Mekanism-aligned XP/time profile.
         SimpleCookingRecipeBuilder.smelting(
                         Ingredient.of(ModBlocks.TIN_ORE.get()),
                         RecipeCategory.MISC,
