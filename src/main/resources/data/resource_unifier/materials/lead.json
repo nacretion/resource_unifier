@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "mapping_version": 1,
+  "id": "lead",
+  "enabled": true,
+  "canonical": {
+    "ore": "resource_unifier:lead_ore",
+    "deepslate_ore": "resource_unifier:deepslate_lead_ore",
+    "raw_material": "resource_unifier:raw_lead",
+    "ingot": "resource_unifier:lead_ingot",
+    "nugget": "resource_unifier:lead_nugget",
+    "dust": "resource_unifier:lead_dust",
+    "storage_block": "resource_unifier:lead_block",
+    "raw_storage_block": "resource_unifier:raw_lead_block"
+  },
+  "foreign": {
+    "blocks": {
+      "modern_industrialization:raw_lead_block": "resource_unifier:raw_lead_block",
+      "modern_industrialization:deepslate_lead_ore": "resource_unifier:deepslate_lead_ore",
+      "modern_industrialization:lead_ore": "resource_unifier:lead_ore",
+      "immersiveengineering:ore_lead": "resource_unifier:lead_ore",
+      "immersiveengineering:storage_lead": "resource_unifier:lead_block",
+      "modern_industrialization:lead_block": "resource_unifier:lead_block",
+      "mekanism:block_raw_lead": "resource_unifier:raw_lead_block",
+      "mekanism:lead_ore": "resource_unifier:lead_ore",
+      "immersiveengineering:raw_block_lead": "resource_unifier:raw_lead_block",
+      "mekanism:deepslate_lead_ore": "resource_unifier:deepslate_lead_ore",
+      "mekanism:block_lead": "resource_unifier:lead_block",
+      "immersiveengineering:deepslate_ore_lead": "resource_unifier:deepslate_lead_ore"
+    },
+    "items": {
+      "modern_industrialization:lead_ingot": "resource_unifier:lead_ingot",
+      "immersiveengineering:dust_lead": "resource_unifier:lead_dust",
+      "mekanism:raw_lead": "resource_unifier:raw_lead",
+      "mekanism:nugget_lead": "resource_unifier:lead_nugget",
+      "immersiveengineering:nugget_lead": "resource_unifier:lead_nugget",
+      "enderio:powdered_lead": "resource_unifier:lead_dust",
+      "immersiveengineering:ingot_lead": "resource_unifier:lead_ingot",
+      "modern_industrialization:lead_nugget": "resource_unifier:lead_nugget",
+      "mekanism:ingot_lead": "resource_unifier:lead_ingot",
+      "mekanism:dust_lead": "resource_unifier:lead_dust",
+      "modern_industrialization:lead_dust": "resource_unifier:lead_dust",
+      "modern_industrialization:raw_lead": "resource_unifier:raw_lead",
+      "immersiveengineering:raw_lead": "resource_unifier:raw_lead"
+    }
+  }
+}

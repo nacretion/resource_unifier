@@ -21,6 +21,7 @@ import org.resourceunifier.migration.storage.NeoForgeItemHandlerMigrationAdapter
 import org.resourceunifier.migration.storage.PlayerInventoryMigrationAdapter;
 import org.resourceunifier.migration.storage.StorageAdapterRegistry;
 import org.resourceunifier.migration.storage.VanillaContainerMigrationAdapter;
+import org.resourceunifier.registry.ExtraMaterialContent;
 import org.resourceunifier.registry.ModBlocks;
 import org.resourceunifier.registry.ModCreativeTabs;
 import org.resourceunifier.registry.ModItems;
@@ -35,6 +36,7 @@ public final class ResourceUnifierMod {
 
     public ResourceUnifierMod(IEventBus modEventBus, ModContainer modContainer) {
         MaterialBootstrap.loadBundledDefinitions();
+        org.resourceunifier.registry.ExtraMaterialContent.bootstrap();
 
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(this::addCreative);
@@ -64,6 +66,13 @@ public final class ResourceUnifierMod {
                     MigrationServices.createDefaultItemCanonicalizer(MaterialServices.replacementMap()),
                     registry
             );
+            org.resourceunifier.migration.storage.special.SpecialStorageServices.initialize(
+                    new org.resourceunifier.migration.storage.special.SpecialStorageService(java.util.List.of(
+                            new org.resourceunifier.migration.storage.special.Ae2SpecialStorageAdapter(),
+                            new org.resourceunifier.migration.storage.special.MekanismQioSpecialStorageAdapter(),
+                            new org.resourceunifier.migration.storage.special.EnderIoSpecialStorageAdapter()
+                    ))
+            );
         });
     }
 
@@ -73,14 +82,31 @@ public final class ResourceUnifierMod {
             event.accept(ModItems.TIN_INGOT);
             event.accept(ModItems.TIN_NUGGET);
             event.accept(ModItems.TIN_DUST);
+            event.accept(ExtraMaterialContent.RAW_LEAD);
+            event.accept(ExtraMaterialContent.LEAD_INGOT);
+            event.accept(ExtraMaterialContent.URANIUM_INGOT);
+            event.accept(ExtraMaterialContent.NICKEL_INGOT);
+            event.accept(ExtraMaterialContent.ALUMINUM_INGOT);
+            event.accept(ExtraMaterialContent.SILVER_INGOT);
+            event.accept(ExtraMaterialContent.STEEL_INGOT);
+            event.accept(ExtraMaterialContent.BRONZE_INGOT);
+            event.accept(ExtraMaterialContent.ELECTRUM_INGOT);
         }
         if (event.getTabKey() == CreativeModeTabs.NATURAL_BLOCKS) {
             event.accept(ModItems.TIN_ORE);
             event.accept(ModItems.DEEPSLATE_TIN_ORE);
             event.accept(ModItems.RAW_TIN_BLOCK);
+            event.accept(ExtraMaterialContent.LEAD_ORE_ITEM);
+            event.accept(ExtraMaterialContent.URANIUM_ORE_ITEM);
+            event.accept(ExtraMaterialContent.NICKEL_ORE_ITEM);
+            event.accept(ExtraMaterialContent.SILVER_ORE_ITEM);
         }
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
             event.accept(ModItems.TIN_BLOCK);
+            event.accept(ExtraMaterialContent.LEAD_BLOCK_ITEM);
+            event.accept(ExtraMaterialContent.STEEL_BLOCK_ITEM);
+            event.accept(ExtraMaterialContent.BRONZE_BLOCK_ITEM);
+            event.accept(ExtraMaterialContent.ELECTRUM_BLOCK_ITEM);
         }
     }
 

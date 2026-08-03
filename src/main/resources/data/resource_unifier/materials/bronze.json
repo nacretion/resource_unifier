@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "mapping_version": 1,
+  "id": "bronze",
+  "enabled": true,
+  "canonical": {
+    "ingot": "resource_unifier:bronze_ingot",
+    "nugget": "resource_unifier:bronze_nugget",
+    "dust": "resource_unifier:bronze_dust",
+    "storage_block": "resource_unifier:bronze_block"
+  },
+  "foreign": {
+    "blocks": {
+      "mekanism:block_bronze": "resource_unifier:bronze_block",
+      "modern_industrialization:bronze_block": "resource_unifier:bronze_block"
+    },
+    "items": {
+      "mekanism:dust_bronze": "resource_unifier:bronze_dust",
+      "modern_industrialization:bronze_ingot": "resource_unifier:bronze_ingot",
+      "modern_industrialization:bronze_nugget": "resource_unifier:bronze_nugget",
+      "modern_industrialization:bronze_dust": "resource_unifier:bronze_dust",
+      "mekanism:ingot_bronze": "resource_unifier:bronze_ingot",
+      "mekanism:nugget_bronze": "resource_unifier:bronze_nugget"
+    }
+  }
+}

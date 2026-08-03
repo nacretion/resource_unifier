@@ -3,6 +3,26 @@
     "resource_unifier:tin_ore",
     "resource_unifier:deepslate_tin_ore",
     "resource_unifier:tin_block",
-    "resource_unifier:raw_tin_block"
+    "resource_unifier:raw_tin_block",
+    "resource_unifier:lead_ore",
+    "resource_unifier:deepslate_lead_ore",
+    "resource_unifier:lead_block",
+    "resource_unifier:raw_lead_block",
+    "resource_unifier:uranium_ore",
+    "resource_unifier:deepslate_uranium_ore",
+    "resource_unifier:uranium_block",
+    "resource_unifier:raw_uranium_block",
+    "resource_unifier:nickel_ore",
+    "resource_unifier:deepslate_nickel_ore",
+    "resource_unifier:nickel_block",
+    "resource_unifier:raw_nickel_block",
+    "resource_unifier:silver_ore",
+    "resource_unifier:deepslate_silver_ore",
+    "resource_unifier:silver_block",
+    "resource_unifier:raw_silver_block",
+    "resource_unifier:aluminum_block",
+    "resource_unifier:steel_block",
+    "resource_unifier:bronze_block",
+    "resource_unifier:electrum_block"
   ]
 }

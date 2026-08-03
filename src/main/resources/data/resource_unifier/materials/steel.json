@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "mapping_version": 1,
+  "id": "steel",
+  "enabled": true,
+  "canonical": {
+    "ingot": "resource_unifier:steel_ingot",
+    "nugget": "resource_unifier:steel_nugget",
+    "dust": "resource_unifier:steel_dust",
+    "storage_block": "resource_unifier:steel_block"
+  },
+  "foreign": {
+    "blocks": {
+      "mekanism:block_steel": "resource_unifier:steel_block",
+      "immersiveengineering:storage_steel": "resource_unifier:steel_block",
+      "modern_industrialization:steel_block": "resource_unifier:steel_block"
+    },
+    "items": {
+      "mekanism:nugget_steel": "resource_unifier:steel_nugget",
+      "modern_industrialization:steel_ingot": "resource_unifier:steel_ingot",
+      "immersiveengineering:dust_steel": "resource_unifier:steel_dust",
+      "modern_industrialization:steel_nugget": "resource_unifier:steel_nugget",
+      "immersiveengineering:nugget_steel": "resource_unifier:steel_nugget",
+      "mekanism:dust_steel": "resource_unifier:steel_dust",
+      "immersiveengineering:ingot_steel": "resource_unifier:steel_ingot",
+      "modern_industrialization:steel_dust": "resource_unifier:steel_dust",
+      "mekanism:ingot_steel": "resource_unifier:steel_ingot"
+    }
+  }
+}

@@ -10,10 +10,9 @@ authors="resource_unifier"
 description='''
 Unifies overlapping tech-mod resources onto canonical resource_unifier items and blocks.
 
-Current status: M1–M8.
-Canonical tin, tags/loot/vanilla recipes, unified new-chunk worldgen, ItemStack canonicalization,
-loaded-world migration, and a resumable saved-chunk migration queue with dry-run/verify.
-Does not rewrite tech-mod machine recipes, migrate AE2/QIO/InfiniteStorageCell, or hide JEI entries yet.
+Production 1.0.0: multi-material unification (tin/lead/uranium/nickel/aluminum/silver + alloys),
+recipe rewrite adapters, loaded-world migration with production tick budgets, optional runtime
+containment, optional JEI foreign-base hide, and documented special-storage gaps (AE2/QIO).
 '''
 
 [[dependencies.${mod_id}]]
@@ -43,3 +42,31 @@ type="optional"
 versionRange="[2.5.5,)"
 ordering="NONE"
 side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="immersiveengineering"
+type="optional"
+versionRange="[12.4.2,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="enderio"
+type="optional"
+versionRange="[8.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="ae2"
+type="optional"
+versionRange="[19.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="jei"
+type="optional"
+versionRange="[19.0,)"
+ordering="NONE"
+side="CLIENT"

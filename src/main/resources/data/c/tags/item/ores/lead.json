@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "resource_unifier:lead_ore",
+    "resource_unifier:deepslate_lead_ore"
+  ]
+}

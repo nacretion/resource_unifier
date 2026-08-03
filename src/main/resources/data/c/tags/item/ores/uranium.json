@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "resource_unifier:uranium_ore",
+    "resource_unifier:deepslate_uranium_ore"
+  ]
+}

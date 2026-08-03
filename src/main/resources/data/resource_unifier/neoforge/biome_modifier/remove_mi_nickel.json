@@ -1,0 +1,7 @@
+{
+  "neoforge:conditions": [{"type":"neoforge:mod_loaded","modid":"modern_industrialization"}],
+  "type": "neoforge:remove_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": ["modern_industrialization:ore_generator_nickel","modern_industrialization:deepslate_ore_generator_nickel"],
+  "steps": "underground_ores"
+}

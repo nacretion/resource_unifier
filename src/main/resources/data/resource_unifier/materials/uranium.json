@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "mapping_version": 1,
+  "id": "uranium",
+  "enabled": true,
+  "canonical": {
+    "ore": "resource_unifier:uranium_ore",
+    "deepslate_ore": "resource_unifier:deepslate_uranium_ore",
+    "raw_material": "resource_unifier:raw_uranium",
+    "ingot": "resource_unifier:uranium_ingot",
+    "nugget": "resource_unifier:uranium_nugget",
+    "dust": "resource_unifier:uranium_dust",
+    "storage_block": "resource_unifier:uranium_block",
+    "raw_storage_block": "resource_unifier:raw_uranium_block"
+  },
+  "foreign": {
+    "blocks": {
+      "immersiveengineering:deepslate_ore_uranium": "resource_unifier:deepslate_uranium_ore",
+      "immersiveengineering:storage_uranium": "resource_unifier:uranium_block",
+      "mekanism:block_uranium": "resource_unifier:uranium_block",
+      "immersiveengineering:ore_uranium": "resource_unifier:uranium_ore",
+      "modern_industrialization:uranium_ore": "resource_unifier:uranium_ore",
+      "modern_industrialization:uranium_block": "resource_unifier:uranium_block",
+      "mekanism:uranium_ore": "resource_unifier:uranium_ore",
+      "mekanism:block_raw_uranium": "resource_unifier:raw_uranium_block",
+      "mekanism:deepslate_uranium_ore": "resource_unifier:deepslate_uranium_ore",
+      "modern_industrialization:raw_uranium_block": "resource_unifier:raw_uranium_block",
+      "modern_industrialization:deepslate_uranium_ore": "resource_unifier:deepslate_uranium_ore",
+      "immersiveengineering:raw_block_uranium": "resource_unifier:raw_uranium_block"
+    },
+    "items": {
+      "immersiveengineering:ingot_uranium": "resource_unifier:uranium_ingot",
+      "mekanism:ingot_uranium": "resource_unifier:uranium_ingot",
+      "immersiveengineering:dust_uranium": "resource_unifier:uranium_dust",
+      "immersiveengineering:raw_uranium": "resource_unifier:raw_uranium",
+      "immersiveengineering:nugget_uranium": "resource_unifier:uranium_nugget",
+      "mekanism:raw_uranium": "resource_unifier:raw_uranium",
+      "modern_industrialization:uranium_nugget": "resource_unifier:uranium_nugget",
+      "modern_industrialization:uranium_ingot": "resource_unifier:uranium_ingot",
+      "mekanism:dust_uranium": "resource_unifier:uranium_dust",
+      "modern_industrialization:raw_uranium": "resource_unifier:raw_uranium",
+      "modern_industrialization:uranium_dust": "resource_unifier:uranium_dust",
+      "mekanism:nugget_uranium": "resource_unifier:uranium_nugget"
+    }
+  }
+}

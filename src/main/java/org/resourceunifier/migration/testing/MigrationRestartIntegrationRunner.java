@@ -194,7 +194,7 @@ public final class MigrationRestartIntegrationRunner {
     }
 
     private static void writeProjectReport(String name, JsonObject report) throws Exception {
-        Path dir = Path.of("reports");
+        Path dir = org.resourceunifier.reporting.ProjectPaths.reportsDir();
         Files.createDirectories(dir);
         Files.writeString(dir.resolve(name), GSON.toJson(report));
     }

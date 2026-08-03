@@ -15,7 +15,13 @@ import java.util.Set;
  * Validates declarative material definitions before ReplacementMap construction.
  */
 public final class MaterialDefinitionValidator {
-    private static final Set<MaterialForm> REQUIRED_FORMS = EnumSet.allOf(MaterialForm.class);
+    private static final Set<MaterialForm> FULL_ORE_SET = EnumSet.allOf(MaterialForm.class);
+    private static final Set<MaterialForm> PRODUCT_MIN_SET = EnumSet.of(
+            MaterialForm.INGOT,
+            MaterialForm.NUGGET,
+            MaterialForm.DUST,
+            MaterialForm.STORAGE_BLOCK
+    );
 
     private MaterialDefinitionValidator() {
     }
@@ -31,9 +37,24 @@ public final class MaterialDefinitionValidator {
             errors.add("mapping_version must be positive, got " + definition.mappingVersion());
         }
 
-        for (MaterialForm required : REQUIRED_FORMS) {
-            if (!definition.canonical().containsKey(required)) {
-                errors.add("missing required canonical form '" + required.key() + "'");
+        boolean hasOre = definition.canonical().containsKey(MaterialForm.ORE);
+        Set<MaterialForm> required = hasOre ? FULL_ORE_SET : PRODUCT_MIN_SET;
+        for (MaterialForm req : required) {
+            if (!definition.canonical().containsKey(req)) {
+                errors.add("missing required canonical form '" + req.key() + "'");
+            }
+        }
+        // Product-only materials must not declare ore forms partially.
+        if (!hasOre) {
+            for (MaterialForm oreForm : EnumSet.of(
+                    MaterialForm.ORE,
+                    MaterialForm.DEEPSLATE_ORE,
+                    MaterialForm.RAW_MATERIAL,
+                    MaterialForm.RAW_STORAGE_BLOCK
+            )) {
+                if (definition.canonical().containsKey(oreForm)) {
+                    errors.add("product-only material must not declare ore form '" + oreForm.key() + "' without ore");
+                }
             }
         }
 

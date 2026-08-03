@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "mapping_version": 1,
+  "id": "nickel",
+  "enabled": true,
+  "canonical": {
+    "ore": "resource_unifier:nickel_ore",
+    "deepslate_ore": "resource_unifier:deepslate_nickel_ore",
+    "raw_material": "resource_unifier:raw_nickel",
+    "ingot": "resource_unifier:nickel_ingot",
+    "nugget": "resource_unifier:nickel_nugget",
+    "dust": "resource_unifier:nickel_dust",
+    "storage_block": "resource_unifier:nickel_block",
+    "raw_storage_block": "resource_unifier:raw_nickel_block"
+  },
+  "foreign": {
+    "blocks": {
+      "immersiveengineering:storage_nickel": "resource_unifier:nickel_block",
+      "modern_industrialization:nickel_ore": "resource_unifier:nickel_ore",
+      "modern_industrialization:nickel_block": "resource_unifier:nickel_block",
+      "modern_industrialization:raw_nickel_block": "resource_unifier:raw_nickel_block",
+      "modern_industrialization:deepslate_nickel_ore": "resource_unifier:deepslate_nickel_ore",
+      "immersiveengineering:deepslate_ore_nickel": "resource_unifier:deepslate_nickel_ore",
+      "immersiveengineering:ore_nickel": "resource_unifier:nickel_ore",
+      "immersiveengineering:raw_block_nickel": "resource_unifier:raw_nickel_block"
+    },
+    "items": {
+      "immersiveengineering:dust_nickel": "resource_unifier:nickel_dust",
+      "modern_industrialization:nickel_nugget": "resource_unifier:nickel_nugget",
+      "immersiveengineering:nugget_nickel": "resource_unifier:nickel_nugget",
+      "modern_industrialization:nickel_dust": "resource_unifier:nickel_dust",
+      "enderio:powdered_nickel": "resource_unifier:nickel_dust",
+      "immersiveengineering:raw_nickel": "resource_unifier:raw_nickel",
+      "modern_industrialization:raw_nickel": "resource_unifier:raw_nickel",
+      "immersiveengineering:ingot_nickel": "resource_unifier:nickel_ingot",
+      "modern_industrialization:nickel_ingot": "resource_unifier:nickel_ingot"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "resource_unifier:nickel_ore",
+    "resource_unifier:deepslate_nickel_ore"
+  ]
+}

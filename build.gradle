@@ -28,6 +28,10 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+java {
+    withSourcesJar()
+}
+
 runs {
     configureEach {
         systemProperty 'forge.logging.markers', 'REGISTRIES'
@@ -60,11 +64,19 @@ runs {
             systemProperty 'resource_unifier.migrationRestart.partialTicks', findProperty('migrationRestartPartialTicks') ?: '12'
             systemProperty 'resource_unifier.migration.testBypassBackup', 'true'
             systemProperty 'resource_unifier.migration.telemetry.everyTick', 'true'
+            systemProperty 'resource_unifier.skipRecipeUnification', 'true'
         }
         if (findProperty('migrationSchedulerTest') == 'true') {
             systemProperty 'resource_unifier.migrationSchedulerTest', 'true'
             systemProperty 'resource_unifier.migration.testBypassBackup', 'true'
             systemProperty 'resource_unifier.migration.telemetry.everyTick', 'true'
+            systemProperty 'resource_unifier.skipRecipeUnification', 'true'
+        }
+        if (findProperty('migrationIntegration') == 'true') {
+            systemProperty 'resource_unifier.skipRecipeUnification', 'true'
+        }
+        if (findProperty('recipeUnificationTest') == 'true') {
+            systemProperty 'resource_unifier.recipeUnificationTest', 'true'
         }
     }
 
@@ -86,15 +98,20 @@ configurations {
 dependencies {
     implementation "net.neoforged:neoforge:${neo_version}"
 
-    // Optional JEI API only — not required at runtime; JEI integration itself is deferred past M2.
-    // compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
+    // Optional JEI API — plugin is compileOnly; JEI itself is provided by the game instance.
+    compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
 
-    // Optional foreign tech mods for worldgenScan / gameTestServer only (mod still runs without them).
+    // Optional foreign tech mods for worldgenScan / gameTestServer / recipe integration.
     def millenaireMods = file("${rootProject.projectDir}/../mods")
     localRuntime files(
             "${millenaireMods}/Mekanism-1.21.1-10.7.19.85.jar",
             "${millenaireMods}/Modern-Industrialization-2.5.5.jar",
-            "${millenaireMods}/guideme-21.1.17.jar"
+            "${millenaireMods}/guideme-21.1.17.jar",
+            "${millenaireMods}/ImmersiveEngineering-1.21.1-12.4.2-194.jar",
+            "${millenaireMods}/enderio-8.2.11-beta.jar",
+            "${millenaireMods}/appliedenergistics2-19.2.17.jar",
+            "${millenaireMods}/InfiniteStorageCell-1.21.1-1.3.jar",
+            "${millenaireMods}/jei-1.21.1-neoforge-19.27.0.336.jar"
     )
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'

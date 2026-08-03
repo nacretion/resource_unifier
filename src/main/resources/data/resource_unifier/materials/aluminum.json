@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "mapping_version": 1,
+  "id": "aluminum",
+  "enabled": true,
+  "canonical": {
+    "ingot": "resource_unifier:aluminum_ingot",
+    "nugget": "resource_unifier:aluminum_nugget",
+    "dust": "resource_unifier:aluminum_dust",
+    "storage_block": "resource_unifier:aluminum_block"
+  },
+  "foreign": {
+    "blocks": {
+      "modern_industrialization:aluminum_block": "resource_unifier:aluminum_block",
+      "immersiveengineering:storage_aluminum": "resource_unifier:aluminum_block"
+    },
+    "items": {
+      "modern_industrialization:aluminum_ingot": "resource_unifier:aluminum_ingot",
+      "modern_industrialization:aluminum_nugget": "resource_unifier:aluminum_nugget",
+      "modern_industrialization:aluminum_dust": "resource_unifier:aluminum_dust",
+      "immersiveengineering:ingot_aluminum": "resource_unifier:aluminum_ingot",
+      "immersiveengineering:nugget_aluminum": "resource_unifier:aluminum_nugget",
+      "immersiveengineering:dust_aluminum": "resource_unifier:aluminum_dust",
+      "enderio:powdered_aluminum": "resource_unifier:aluminum_dust"
+    }
+  }
+}

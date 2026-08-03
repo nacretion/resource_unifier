@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "mapping_version": 1,
+  "id": "silver",
+  "enabled": true,
+  "canonical": {
+    "ore": "resource_unifier:silver_ore",
+    "deepslate_ore": "resource_unifier:deepslate_silver_ore",
+    "raw_material": "resource_unifier:raw_silver",
+    "ingot": "resource_unifier:silver_ingot",
+    "nugget": "resource_unifier:silver_nugget",
+    "dust": "resource_unifier:silver_dust",
+    "storage_block": "resource_unifier:silver_block",
+    "raw_storage_block": "resource_unifier:raw_silver_block"
+  },
+  "foreign": {
+    "blocks": {
+      "modern_industrialization:silver_block": "resource_unifier:silver_block",
+      "modern_industrialization:silver_ore": "resource_unifier:silver_ore",
+      "modern_industrialization:deepslate_silver_ore": "resource_unifier:deepslate_silver_ore",
+      "modern_industrialization:raw_silver_block": "resource_unifier:raw_silver_block",
+      "immersiveengineering:ore_silver": "resource_unifier:silver_ore",
+      "immersiveengineering:raw_block_silver": "resource_unifier:raw_silver_block",
+      "immersiveengineering:deepslate_ore_silver": "resource_unifier:deepslate_silver_ore",
+      "immersiveengineering:storage_silver": "resource_unifier:silver_block"
+    },
+    "items": {
+      "modern_industrialization:silver_ingot": "resource_unifier:silver_ingot",
+      "immersiveengineering:raw_silver": "resource_unifier:raw_silver",
+      "immersiveengineering:nugget_silver": "resource_unifier:silver_nugget",
+      "enderio:powdered_silver": "resource_unifier:silver_dust",
+      "immersiveengineering:ingot_silver": "resource_unifier:silver_ingot",
+      "immersiveengineering:dust_silver": "resource_unifier:silver_dust",
+      "modern_industrialization:silver_dust": "resource_unifier:silver_dust",
+      "modern_industrialization:silver_nugget": "resource_unifier:silver_nugget",
+      "modern_industrialization:raw_silver": "resource_unifier:raw_silver"
+    }
+  }
+}

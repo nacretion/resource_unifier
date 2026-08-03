@@ -11,6 +11,11 @@ public final class ResourceUnifierConfig {
     public static final ModConfigSpec.BooleanValue STRICT_BUNDLED_DEFINITIONS;
     public static final ModConfigSpec.BooleanValue LOG_MISSING_FOREIGN_ENTRIES;
 
+    public static final ModConfigSpec.BooleanValue RECIPE_UNIFICATION_ENABLED;
+    public static final ModConfigSpec.BooleanValue CONTAINMENT_ENABLED_BY_DEFAULT;
+    public static final ModConfigSpec.BooleanValue JEI_HIDE_FOREIGN_BASE_RESOURCES;
+    public static final ModConfigSpec.BooleanValue SPECIAL_STORAGE_ALLOW_APPLY_WITH_UNSUPPORTED;
+
     public static final ModConfigSpec.BooleanValue MIGRATION_ENABLED;
     public static final ModConfigSpec.BooleanValue MIGRATION_LAZY_MIGRATION_ENABLED;
     public static final ModConfigSpec.BooleanValue MIGRATION_REQUIRE_BACKUP_ACKNOWLEDGEMENT;
@@ -57,6 +62,27 @@ public final class ResourceUnifierConfig {
         LOG_MISSING_FOREIGN_ENTRIES = builder
                 .comment("Log foreign registry IDs that are declared but absent at runtime.")
                 .define("logMissingForeignEntries", true);
+        builder.pop();
+
+        builder.push("recipes");
+        RECIPE_UNIFICATION_ENABLED = builder
+                .comment("Rewrite loaded recipes so foreign mapped outputs become canonical.")
+                .define("unificationEnabled", true);
+        builder.pop();
+
+        builder.push("containment");
+        CONTAINMENT_ENABLED_BY_DEFAULT = builder
+                .comment("Default world-local containment flag for new worlds (SavedData overrides per world).")
+                .define("enabledByDefault", false);
+        JEI_HIDE_FOREIGN_BASE_RESOURCES = builder
+                .comment("When JEI is present, hide foreign base resources that map to canonical items.")
+                .define("jeiHideForeignBaseResources", true);
+        builder.pop();
+
+        builder.push("storage");
+        SPECIAL_STORAGE_ALLOW_APPLY_WITH_UNSUPPORTED = builder
+                .comment("If true, allow migration apply even when unsupported special storages are documented present (NOT recommended).")
+                .define("allowApplyWithUnsupportedSpecialStorage", false);
         builder.pop();
 
         builder.push("migration");

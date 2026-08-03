@@ -62,3 +62,9 @@ research_local/
 *.backup
 *_backup/
 Full Industry*/
+
+# Local test/build logs
+*.txt
+!gradle/wrapper/gradle-wrapper.properties
+!src/**/*.txt
+

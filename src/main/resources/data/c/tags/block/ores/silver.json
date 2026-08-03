@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "resource_unifier:silver_ore",
+    "resource_unifier:deepslate_silver_ore"
+  ]
+}

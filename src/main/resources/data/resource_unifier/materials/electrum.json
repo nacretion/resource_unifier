@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "mapping_version": 1,
+  "id": "electrum",
+  "enabled": true,
+  "canonical": {
+    "ingot": "resource_unifier:electrum_ingot",
+    "nugget": "resource_unifier:electrum_nugget",
+    "dust": "resource_unifier:electrum_dust",
+    "storage_block": "resource_unifier:electrum_block"
+  },
+  "foreign": {
+    "blocks": {
+      "modern_industrialization:electrum_block": "resource_unifier:electrum_block",
+      "immersiveengineering:storage_electrum": "resource_unifier:electrum_block"
+    },
+    "items": {
+      "enderio:powdered_electrum": "resource_unifier:electrum_dust",
+      "modern_industrialization:electrum_nugget": "resource_unifier:electrum_nugget",
+      "modern_industrialization:electrum_ingot": "resource_unifier:electrum_ingot",
+      "modern_industrialization:electrum_dust": "resource_unifier:electrum_dust",
+      "immersiveengineering:nugget_electrum": "resource_unifier:electrum_nugget",
+      "immersiveengineering:ingot_electrum": "resource_unifier:electrum_ingot",
+      "immersiveengineering:dust_electrum": "resource_unifier:electrum_dust"
+    }
+  }
+}

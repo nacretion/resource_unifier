@@ -5,13 +5,14 @@ import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import org.resourceunifier.containment.ContainmentSavedData;
 import org.resourceunifier.materials.MaterialServices;
 import org.resourceunifier.migration.commands.MigrationCommands;
 import org.resourceunifier.reporting.MappingAuditReport;
 import org.resourceunifier.unification.ReplacementMap;
 
 /**
- * Read-only diagnostic commands. Do not mutate world state.
+ * Commands for diagnostics, migration, and world-local containment.
  */
 public final class ResourceUnifierCommands {
     private ResourceUnifierCommands() {
@@ -21,9 +22,32 @@ public final class ResourceUnifierCommands {
         var root = Commands.literal("resourceunifier")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("audit").executes(ResourceUnifierCommands::audit))
-                .then(Commands.literal("mappings").executes(ResourceUnifierCommands::mappings));
+                .then(Commands.literal("mappings").executes(ResourceUnifierCommands::mappings))
+                .then(Commands.literal("containment")
+                        .then(Commands.literal("status").executes(ResourceUnifierCommands::containmentStatus))
+                        .then(Commands.literal("enable").executes(ctx -> setContainment(ctx, true)))
+                        .then(Commands.literal("disable").executes(ctx -> setContainment(ctx, false))));
         MigrationCommands.attach(root);
         dispatcher.register(root);
+    }
+
+    private static int containmentStatus(CommandContext<CommandSourceStack> context) {
+        var server = context.getSource().getServer();
+        boolean enabled = ContainmentSavedData.get(server).enabled();
+        context.getSource().sendSuccess(
+                () -> Component.literal("containmentEnabled=" + enabled + " (world-local SavedData)"),
+                false
+        );
+        return enabled ? 1 : 0;
+    }
+
+    private static int setContainment(CommandContext<CommandSourceStack> context, boolean enabled) {
+        ContainmentSavedData.get(context.getSource().getServer()).setEnabled(enabled);
+        context.getSource().sendSuccess(
+                () -> Component.literal("containmentEnabled set to " + enabled),
+                true
+        );
+        return 1;
     }
 
     private static int audit(CommandContext<CommandSourceStack> context) {

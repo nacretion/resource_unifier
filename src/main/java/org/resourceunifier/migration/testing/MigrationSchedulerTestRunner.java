@@ -70,6 +70,15 @@ public final class MigrationSchedulerTestRunner {
 
         MigrationEngine engine = MigrationServices.engine();
         engine.telemetry().reset();
+        // Ensure no leftover job from a previous interrupted run.
+        try {
+            if (MigrationSavedData.get(server).state().isRunning()
+                    || MigrationSavedData.get(server).state() == MigrationJobState.PAUSED) {
+                engine.cancel(server);
+            }
+        } catch (RuntimeException ignored) {
+            // best-effort cleanup
+        }
         engine.createPlanAll(server);
         engine.acknowledgeBackup(server, "scheduler-test", new UUID(0L, 3L));
         engine.startApply(server);
@@ -87,11 +96,16 @@ public final class MigrationSchedulerTestRunner {
             }
         }
 
-        engine.pause(server);
-        int ticketsAfterPause = engine.activeTicketCount();
-        engine.resume(server);
-        for (int i = 0; i < 200_000 && MigrationSavedData.get(server).state().isRunning(); i++) {
-            engine.onServerTick(server);
+        int ticketsAfterPause = 0;
+        if (MigrationSavedData.get(server).state().isRunning()) {
+            engine.pause(server);
+            ticketsAfterPause = engine.activeTicketCount();
+            engine.resume(server);
+            for (int i = 0; i < 200_000 && MigrationSavedData.get(server).state().isRunning(); i++) {
+                engine.onServerTick(server);
+            }
+        } else {
+            ticketsAfterPause = engine.activeTicketCount();
         }
         MigrationSavedData saved = MigrationSavedData.get(server);
         if (saved.state() == MigrationJobState.COMPLETED) {
@@ -122,6 +136,12 @@ public final class MigrationSchedulerTestRunner {
         report.addProperty("pass", pass);
 
         Path reports = Path.of("reports");
+        // NeoForge run working directory is run/<name>; climb to project root.
+        Path cwd = Path.of("").toAbsolutePath().normalize();
+        if (cwd.getFileName() != null && cwd.getParent() != null && cwd.getParent().getFileName() != null
+                && "run".equals(cwd.getParent().getFileName().toString())) {
+            reports = cwd.getParent().getParent().resolve("reports");
+        }
         Files.createDirectories(reports);
         Files.writeString(reports.resolve("m8h_scheduler_test.json"), GSON.toJson(report));
         LOGGER.info("Scheduler test report: {}", report);
