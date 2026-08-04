@@ -2,7 +2,6 @@ package org.resourceunifier.migration.chunk;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,7 +18,6 @@ import java.util.Optional;
 
 public final class ChunkBlockMigrator {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final int UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     private ChunkBlockMigrator() {
     }
@@ -34,10 +32,10 @@ public final class ChunkBlockMigrator {
             Cursor cursor
     ) {
         MigrationCounters counters = context.counters();
-        Level level = chunk.getLevel();
         LevelChunkSection[] sections = chunk.getSections();
         int sectionStart = cursor.sectionIndex();
         int blockStart = cursor.blockIndex();
+        boolean chunkDirty = false;
 
         for (int sectionIndex = sectionStart; sectionIndex < sections.length; sectionIndex++) {
             LevelChunkSection section = sections[sectionIndex];
@@ -46,12 +44,18 @@ public final class ChunkBlockMigrator {
                 continue;
             }
             if (!context.timeBudget().tryConsumeSection()) {
+                if (chunkDirty) {
+                    chunk.setUnsaved(true);
+                }
                 return new Cursor(sectionIndex, blockStart);
             }
 
             int startBlock = sectionIndex == sectionStart ? blockStart : 0;
             for (int blockIndex = startBlock; blockIndex < 4096; blockIndex++) {
                 if (!context.timeBudget().tryConsumeBlock()) {
+                    if (chunkDirty) {
+                        chunk.setUnsaved(true);
+                    }
                     return new Cursor(sectionIndex, blockIndex);
                 }
 
@@ -96,10 +100,17 @@ public final class ChunkBlockMigrator {
                     continue;
                 }
 
-                level.setBlock(pos, canonical, UPDATE_FLAGS);
+                // Direct chunk write: avoids Level#setBlock neighbor/client update storms that can
+                // leave ChunkMap.hasWork() true for hours during MinecraftServer.stopServer's
+                // while(hasWork) drain loop after large apply runs.
+                chunk.setBlockState(pos, canonical, false);
+                chunkDirty = true;
                 counters.addBlocksReplaced(1);
             }
             blockStart = 0;
+        }
+        if (chunkDirty) {
+            chunk.setUnsaved(true);
         }
         return new Cursor(sections.length, 0);
     }

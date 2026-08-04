@@ -348,6 +348,8 @@ public final class MigrationEngine {
             persistCursor(saved);
         }
         releaseAllTickets(server);
+        // stopServer() waits in while(chunkMap.hasWork()) BEFORE "Saving chunks"; leave breadcrumbs if stuck.
+        logChunkMapWork("serverStopping", server, 0);
     }
 
     public void onServerTick(MinecraftServer server) {
@@ -602,6 +604,8 @@ public final class MigrationEngine {
         saved.setCursors(0, 0);
         currentChunk = null;
         currentChunkStarted = false;
+        // Help ChunkMap drain unload/light work before the player quits into stopServer's hasWork spin.
+        assistChunkMapDrain(server);
         try {
             if (activeMode == MigrationMode.DRY_RUN) {
                 MigrationReportWriter.writeDryRun(server, context.counters(), saved.state(), worldIdentity(server));
@@ -610,6 +614,51 @@ public final class MigrationEngine {
             }
         } catch (IOException ex) {
             LOGGER.warn("Failed writing migration report", ex);
+        }
+    }
+
+    private void assistChunkMapDrain(MinecraftServer server) {
+        final int maxPasses = 200;
+        int passes = 0;
+        while (passes < maxPasses && anyChunkMapHasWork(server)) {
+            for (ServerLevel level : server.getAllLevels()) {
+                level.getChunkSource().tick(() -> true, false);
+            }
+            passes++;
+        }
+        if (anyChunkMapHasWork(server)) {
+            LOGGER.warn(
+                    "[resource_unifier] chunk map work remains after {} drain passes (state={}); quitting now may hang in Saving worlds",
+                    passes,
+                    MigrationSavedData.get(server).state()
+            );
+            logChunkMapWork("afterCompleteDrain", server, activeTicketCount());
+        } else if (passes > 0) {
+            LOGGER.info("[resource_unifier] drained chunk map work in {} pass(es) after migration complete", passes);
+        }
+    }
+
+    private static boolean anyChunkMapHasWork(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level.getChunkSource().chunkMap.hasWork()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void logChunkMapWork(String phase, MinecraftServer server, int activeMigrationTickets) {
+        for (ServerLevel level : server.getAllLevels()) {
+            boolean hasWork = level.getChunkSource().chunkMap.hasWork();
+            boolean hasTickets = level.getChunkSource().chunkMap.getDistanceManager().hasTickets();
+            LOGGER.info(
+                    "[resource_unifier] {} dim={} hasWork={} hasTickets={} activeMigrationTickets={}",
+                    phase,
+                    level.dimension().location(),
+                    hasWork,
+                    hasTickets,
+                    activeMigrationTickets
+            );
         }
     }
 
