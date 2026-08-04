@@ -100,10 +100,11 @@ public final class ChunkBlockMigrator {
                     continue;
                 }
 
-                // Direct chunk write: avoids Level#setBlock neighbor/client update storms that can
-                // leave ChunkMap.hasWork() true for hours during MinecraftServer.stopServer's
-                // while(hasWork) drain loop after large apply runs.
-                chunk.setBlockState(pos, canonical, false);
+                // Palette-only write: LevelChunk#setBlockState still queues lightEngine.checkBlock /
+                // updateSectionStatus and onPlace/onRemove, which keeps ChunkMap.hasWork() true for
+                // a very long time in MinecraftServer.stopServer's drain loop after large applies.
+                // Ore→ore replacements share shape/light props; heightmaps stay valid without updates.
+                section.setBlockState(localX, localY, localZ, canonical);
                 chunkDirty = true;
                 counters.addBlocksReplaced(1);
             }

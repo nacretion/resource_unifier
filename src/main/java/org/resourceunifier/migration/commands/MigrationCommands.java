@@ -16,6 +16,7 @@ import org.resourceunifier.migration.core.LoadedMigrationService;
 import org.resourceunifier.migration.core.MigrationEngine;
 import org.resourceunifier.migration.core.MigrationServices;
 import org.resourceunifier.migration.queue.MigrationPlan;
+import org.resourceunifier.migration.state.MigrationSavedData;
 
 public final class MigrationCommands {
     private MigrationCommands() {
@@ -186,14 +187,28 @@ public final class MigrationCommands {
 
     private static int status(CommandContext<CommandSourceStack> ctx) {
         return guard(ctx, "status", () -> {
-            MigrationEngine.MigrationStatus status = engine(ctx).status(server(ctx));
-            ctx.getSource().sendSuccess(
-                    () -> Component.literal("Migration status: state=" + status.state()
-                            + " index=" + status.queueIndex() + "/" + status.queueTotal()
-                            + " blocks=" + status.counters().blocksReplaced()
-                            + " items=" + status.counters().itemStacksReplaced()),
-                    false
-            );
+            MinecraftServer server = server(ctx);
+            MigrationEngine.MigrationStatus status;
+            try {
+                status = engine(ctx).status(server);
+            } catch (Throwable t) {
+                // Absolute last resort: never leave the operator without feedback.
+                ResourceUnifierMod.LOGGER.error("Migration status failed hard", t);
+                MigrationSavedData saved = MigrationSavedData.get(server);
+                String fallback = "Migration status (fallback): state=" + saved.state()
+                        + " index=" + saved.queueIndex()
+                        + " error=" + (saved.lastError().isEmpty() ? t.getClass().getSimpleName() : saved.lastError());
+                ctx.getSource().sendSuccess(() -> Component.literal(fallback), false);
+                return 1;
+            }
+            String error = status.lastError().isEmpty() ? "" : (" error=" + status.lastError());
+            String line = "Migration status: state=" + status.state()
+                    + " mode=" + status.mode()
+                    + " index=" + status.queueIndex() + "/" + status.queueTotal()
+                    + " blocks=" + status.counters().blocksReplaced()
+                    + " items=" + status.counters().itemStacksReplaced()
+                    + error;
+            ctx.getSource().sendSuccess(() -> Component.literal(line), false);
             return 1;
         });
     }

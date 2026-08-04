@@ -2,6 +2,7 @@ package org.resourceunifier.migration.core;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -51,6 +52,9 @@ public final class MigrationEngine {
     private final MigrationTelemetry telemetry = new MigrationTelemetry();
     private long tickCounter;
     private boolean restoredThisProcess;
+    /** Set by {@link #onServerStopping}; blocks further migration work if ticks still run. */
+    private boolean shutdownRequested;
+    private boolean interruptNoticeBroadcast;
 
     public MigrationTelemetry telemetry() {
         return telemetry;
@@ -213,10 +217,12 @@ public final class MigrationEngine {
         if (saved.state() != MigrationJobState.PAUSED) {
             throw new IllegalStateException("Migration is not paused");
         }
+        ensureRestored(server);
         MigrationJobState resumed = activeMode == MigrationMode.APPLY
                 ? MigrationJobState.APPLY_RUNNING
                 : MigrationJobState.DRY_RUN_RUNNING;
         MigrationStateMachine.validateTransition(saved.state(), resumed);
+        saved.setLastError("");
         saved.setState(resumed);
     }
 
@@ -234,10 +240,29 @@ public final class MigrationEngine {
     }
 
     public MigrationStatus status(MinecraftServer server) {
+        // Never trigger heavy plan rebuild from status — read SavedData even if restore pending.
         MigrationSavedData saved = MigrationSavedData.get(server);
         int total = currentPlan != null ? currentPlan.chunkCount() : 0;
         int index = queue != null ? queue.index() : saved.queueIndex();
-        return new MigrationStatus(saved.state(), activeMode, index, total, saved.counters(), saved.lastError());
+        MigrationStatus result = new MigrationStatus(
+                saved.state(),
+                saved.activeMode(),
+                index,
+                total,
+                saved.counters(),
+                saved.lastError()
+        );
+        LOGGER.info(
+                "[resource_unifier] status state={} mode={} index={}/{} blocks={} items={} error={}",
+                result.state(),
+                result.mode(),
+                result.queueIndex(),
+                result.queueTotal(),
+                result.counters().blocksReplaced(),
+                result.counters().itemStacksReplaced(),
+                result.lastError().isEmpty() ? "-" : result.lastError()
+        );
+        return result;
     }
 
     public MigrationVerifyVerdict verify(MinecraftServer server) {
@@ -279,6 +304,8 @@ public final class MigrationEngine {
     /**
      * Rebuilds in-memory plan/queue from SavedData after a JVM restart.
      * Safe to call repeatedly; only restores once per process unless forced.
+     * Interrupted mid-apply/dry-run jobs are moved to {@link MigrationJobState#PAUSED}
+     * so join does not silently thrash the server.
      */
     public void restoreFromSavedData(MinecraftServer server) throws IOException {
         if (restoredThisProcess && currentPlan != null) {
@@ -299,6 +326,21 @@ public final class MigrationEngine {
             return;
         }
 
+        boolean wasInterruptedRunning = saved.state().isRunning();
+        if (wasInterruptedRunning) {
+            MigrationStateMachine.validateTransition(saved.state(), MigrationJobState.PAUSED);
+            saved.setState(MigrationJobState.PAUSED);
+            String msg = "previous session interrupted mid-migration; paused — run /resourceunifier migrate resume";
+            saved.setLastError(msg);
+            LOGGER.warn(
+                    "[resource_unifier] Interrupted {} job restored as PAUSED at queueIndex={} cursors={}:{}",
+                    saved.activeMode(),
+                    saved.queueIndex(),
+                    saved.sectionCursor(),
+                    saved.blockCursor()
+            );
+        }
+
         currentPlan = rebuildPlan(server, saved);
         queue = new MigrationQueue(currentPlan, saved.queueIndex());
         activeMode = saved.activeMode();
@@ -308,6 +350,7 @@ public final class MigrationEngine {
         if (currentChunkStarted && !queue.isComplete()) {
             currentChunk = queue.peek().orElse(null);
         }
+        releaseAllTickets(server);
         restoredThisProcess = true;
         LOGGER.info(
                 "Restored migration job state={} mode={} queueIndex={}/{} cursors={}:{}",
@@ -317,7 +360,28 @@ public final class MigrationEngine {
                 currentPlan.chunkCount(),
                 saved.sectionCursor(),
                 saved.blockCursor()
+            );
+        if (wasInterruptedRunning) {
+            broadcastInterruptNotice(server, saved);
+        }
+    }
+
+    private void broadcastInterruptNotice(MinecraftServer server, MigrationSavedData saved) {
+        if (interruptNoticeBroadcast) {
+            return;
+        }
+        if (server.getPlayerList().getPlayerCount() <= 0) {
+            return;
+        }
+        interruptNoticeBroadcast = true;
+        int total = currentPlan != null ? currentPlan.chunkCount() : 0;
+        Component message = Component.literal(
+                "[resource_unifier] Migration was interrupted and is PAUSED at "
+                        + saved.queueIndex() + "/" + total
+                        + ". Run /resourceunifier migrate status, then resume or cancel confirm."
         );
+        server.getPlayerList().broadcastSystemMessage(message, false);
+        LOGGER.info("[resource_unifier] Notified players of paused interrupted migration");
     }
 
     private MigrationPlan rebuildPlan(MinecraftServer server, MigrationSavedData saved) throws IOException {
@@ -342,17 +406,56 @@ public final class MigrationEngine {
         };
     }
 
+    public void onServerStarting(MinecraftServer server) {
+        // Engine is process-singleton; reset per world session so stop flags / restore do not leak.
+        shutdownRequested = false;
+        restoredThisProcess = false;
+        interruptNoticeBroadcast = false;
+        currentPlan = null;
+        queue = null;
+        currentChunk = null;
+        currentChunkStarted = false;
+        blockCursor = ChunkBlockMigrator.Cursor.START;
+        chunkAttempts.clear();
+        ticketManagers.clear();
+        tickCounter = 0;
+        telemetry.reset();
+        LOGGER.info("[resource_unifier] Migration engine reset for new server session ({})",
+                server.getWorldData().getLevelName());
+    }
+
     public void onServerStopping(MinecraftServer server) {
+        shutdownRequested = true;
         MigrationSavedData saved = MigrationSavedData.get(server);
-        if (saved.state().isRunning() || saved.state() == MigrationJobState.PAUSED) {
-            persistCursor(saved);
+        try {
+            if (saved.state().isRunning()) {
+                LOGGER.warn(
+                        "[resource_unifier] Server stopping with migration {}; pausing and releasing tickets",
+                        saved.state()
+                );
+                MigrationStateMachine.validateTransition(saved.state(), MigrationJobState.PAUSED);
+                persistCursor(saved);
+                saved.setCounters(saved.counters());
+                saved.setState(MigrationJobState.PAUSED);
+                saved.setLastError("paused on server stop; resume after relaunch if desired");
+            } else if (saved.state() == MigrationJobState.PAUSED) {
+                persistCursor(saved);
+            }
+        } catch (RuntimeException ex) {
+            LOGGER.error("[resource_unifier] Failed to pause migration on stop", ex);
         }
         releaseAllTickets(server);
-        // stopServer() waits in while(chunkMap.hasWork()) BEFORE "Saving chunks"; leave breadcrumbs if stuck.
         logChunkMapWork("serverStopping", server, 0);
+        // Best-effort drain so stopServer's while(hasWork) is less likely to spin for hours.
+        assistChunkMapDrain(server, 400);
+        logChunkMapWork("serverStoppingAfterDrain", server, 0);
     }
 
     public void onServerTick(MinecraftServer server) {
+        if (shutdownRequested || !server.isRunning() || server.isCurrentlySaving()) {
+            return;
+        }
+
         try {
             restoreFromSavedData(server);
         } catch (IOException ex) {
@@ -364,10 +467,16 @@ public final class MigrationEngine {
         }
 
         MigrationSavedData saved = MigrationSavedData.get(server);
+        if (saved.state() == MigrationJobState.PAUSED && !interruptNoticeBroadcast) {
+            broadcastInterruptNotice(server, saved);
+        }
         if (!saved.state().isRunning()) {
             return;
         }
         if (!ResourceUnifierConfig.MIGRATION_ENABLED.get()) {
+            return;
+        }
+        if (shutdownRequested || !server.isRunning()) {
             return;
         }
 
@@ -388,7 +497,10 @@ public final class MigrationEngine {
             return;
         }
 
-        while (!queue.isComplete() && !context.timeBudget().anyLimitReached()) {
+        while (!queue.isComplete()
+                && !context.timeBudget().anyLimitReached()
+                && !shutdownRequested
+                && server.isRunning()) {
             Optional<ChunkCoord> next = queue.peek();
             if (next.isEmpty()) {
                 break;
@@ -495,6 +607,9 @@ public final class MigrationEngine {
                 saved.setCursors(0, 0);
             }
         }
+
+        // Keep status counters live every tick (not only on checkpoint).
+        saved.setCounters(context.counters());
 
         if (queue.isComplete() && saved.state().isRunning()) {
             completeJob(server, saved, context);
@@ -605,7 +720,7 @@ public final class MigrationEngine {
         currentChunk = null;
         currentChunkStarted = false;
         // Help ChunkMap drain unload/light work before the player quits into stopServer's hasWork spin.
-        assistChunkMapDrain(server);
+        assistChunkMapDrain(server, 200);
         try {
             if (activeMode == MigrationMode.DRY_RUN) {
                 MigrationReportWriter.writeDryRun(server, context.counters(), saved.state(), worldIdentity(server));
@@ -617,11 +732,16 @@ public final class MigrationEngine {
         }
     }
 
-    private void assistChunkMapDrain(MinecraftServer server) {
-        final int maxPasses = 200;
+    private void assistChunkMapDrain(MinecraftServer server, int maxPasses) {
         int passes = 0;
         while (passes < maxPasses && anyChunkMapHasWork(server)) {
             for (ServerLevel level : server.getAllLevels()) {
+                try {
+                    // Drain pending light tasks that keep hasWork() true after bulk block rewrites.
+                    level.getChunkSource().getLightEngine().runLightUpdates();
+                } catch (RuntimeException ex) {
+                    LOGGER.debug("Light drain failed for {}", level.dimension().location(), ex);
+                }
                 level.getChunkSource().tick(() -> true, false);
             }
             passes++;
@@ -634,7 +754,7 @@ public final class MigrationEngine {
             );
             logChunkMapWork("afterCompleteDrain", server, activeTicketCount());
         } else if (passes > 0) {
-            LOGGER.info("[resource_unifier] drained chunk map work in {} pass(es) after migration complete", passes);
+            LOGGER.info("[resource_unifier] drained chunk map work in {} pass(es)", passes);
         }
     }
 
@@ -651,11 +771,13 @@ public final class MigrationEngine {
         for (ServerLevel level : server.getAllLevels()) {
             boolean hasWork = level.getChunkSource().chunkMap.hasWork();
             boolean hasTickets = level.getChunkSource().chunkMap.getDistanceManager().hasTickets();
+            boolean lightWork = level.getChunkSource().getLightEngine().hasLightWork();
             LOGGER.info(
-                    "[resource_unifier] {} dim={} hasWork={} hasTickets={} activeMigrationTickets={}",
+                    "[resource_unifier] {} dim={} hasWork={} lightWork={} hasTickets={} activeMigrationTickets={}",
                     phase,
                     level.dimension().location(),
                     hasWork,
+                    lightWork,
                     hasTickets,
                     activeMigrationTickets
             );
