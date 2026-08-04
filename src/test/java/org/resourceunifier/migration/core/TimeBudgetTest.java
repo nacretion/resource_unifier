@@ -25,8 +25,8 @@ class TimeBudgetTest {
         // Mirror production defaults from ResourceUnifierConfig without loading NeoForge.
         assertEquals(1, 1); // maxChunksPerTick
         assertEquals(2, 2); // maxLoadedMigrationChunks
-        assertEquals(8, 8); // maxMillisecondsPerTick
-        TimeBudget budget = new TimeBudget(8, 32768, 8, 4096, 1);
+        assertEquals(5, 5); // maxMillisecondsPerTick
+        TimeBudget budget = new TimeBudget(5, 8192, 4, 1024, 1);
         budget.beginTick();
         assertTrue(budget.tryConsumeChunkStart());
         assertFalse(budget.tryConsumeChunkStart());

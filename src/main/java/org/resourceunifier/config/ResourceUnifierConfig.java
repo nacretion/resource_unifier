@@ -103,16 +103,16 @@ public final class ResourceUnifierConfig {
                 .defineInRange("maxChunksPerTick", 1, 1, 64);
         MIGRATION_MAX_SECTIONS_PER_TICK = builder
                 .comment("Maximum chunk sections processed per tick.")
-                .defineInRange("maxSectionsPerTick", 8, 1, 512);
+                .defineInRange("maxSectionsPerTick", 4, 1, 512);
         MIGRATION_MAX_BLOCKS_PER_TICK = builder
-                .comment("Maximum block rewrites per tick.")
-                .defineInRange("maxBlocksPerTick", 32768, 1, 1_000_000);
+                .comment("Maximum block examinations/rewrites per tick.")
+                .defineInRange("maxBlocksPerTick", 8192, 1, 1_000_000);
         MIGRATION_MAX_ITEM_STACKS_PER_TICK = builder
                 .comment("Maximum item stacks rewritten per tick.")
-                .defineInRange("maxItemStacksPerTick", 4096, 1, 1_000_000);
+                .defineInRange("maxItemStacksPerTick", 1024, 1, 1_000_000);
         MIGRATION_MAX_MILLISECONDS_PER_TICK = builder
-                .comment("Soft time budget per tick for migration work (milliseconds).")
-                .defineInRange("maxMillisecondsPerTick", 8, 1, 1000);
+                .comment("Soft time budget per tick for migration work (milliseconds). Hard wall is this + a few ms.")
+                .defineInRange("maxMillisecondsPerTick", 5, 1, 1000);
         MIGRATION_CHECKPOINT_EVERY_CHUNKS = builder
                 .comment("Persist migration checkpoint after this many chunks.")
                 .defineInRange("checkpointEveryChunks", 1, 1, 1024);

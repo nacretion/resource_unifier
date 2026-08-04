@@ -39,6 +39,14 @@ import java.util.UUID;
 public final class MigrationEngine {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final long TELEMETRY_LOG_EVERY_TICKS = 200L;
+    /** Extra ms beyond soft migration budget; hard wall so Post tick always returns. */
+    private static final long HARD_TICK_SLACK_MS = 4L;
+    /** Tiny post-complete assist — must never monopolize the live server tick. */
+    private static final long COMPLETE_DRAIN_BUDGET_MS = 5L;
+    private static final int COMPLETE_DRAIN_MAX_PASSES = 2;
+    /** Cap for stopServer assist; still time-bounded (never tick(() -> true)). */
+    private static final long STOP_DRAIN_BUDGET_MS = 100L;
+    private static final int STOP_DRAIN_MAX_PASSES = 16;
 
     private MigrationPlan currentPlan;
     private MigrationQueue queue;
@@ -446,8 +454,8 @@ public final class MigrationEngine {
         }
         releaseAllTickets(server);
         logChunkMapWork("serverStopping", server, 0);
-        // Best-effort drain so stopServer's while(hasWork) is less likely to spin for hours.
-        assistChunkMapDrain(server, 400);
+        // Hard-capped assist only — never tick(() -> true); that wedges the server thread.
+        assistChunkMapDrain(server, STOP_DRAIN_BUDGET_MS, STOP_DRAIN_MAX_PASSES);
         logChunkMapWork("serverStoppingAfterDrain", server, 0);
     }
 
@@ -484,6 +492,10 @@ public final class MigrationEngine {
         MigrationContext context = createContext(server, activeMode);
         context.timeBudget().beginTick();
         tickCounter++;
+        // Hard wall beyond soft budget so getChunk / storage work cannot monopolize the tick
+        // (commands + pause/status run on the next server tick only if Post returns).
+        long hardDeadlineNs = System.nanoTime()
+                + (context.timeBudget().maxMillisecondsPerTick() + HARD_TICK_SLACK_MS) * 1_000_000L;
 
         int chunksStartedThisTick = 0;
         int chunksCompletedThisTick = 0;
@@ -500,7 +512,8 @@ public final class MigrationEngine {
         while (!queue.isComplete()
                 && !context.timeBudget().anyLimitReached()
                 && !shutdownRequested
-                && server.isRunning()) {
+                && server.isRunning()
+                && System.nanoTime() < hardDeadlineNs) {
             Optional<ChunkCoord> next = queue.peek();
             if (next.isEmpty()) {
                 break;
@@ -516,6 +529,10 @@ public final class MigrationEngine {
                 currentChunk = coord;
                 currentChunkStarted = true;
                 blockCursor = ChunkBlockMigrator.Cursor.START;
+            }
+
+            if (context.timeBudget().timeExhausted() || System.nanoTime() >= hardDeadlineNs) {
+                break;
             }
 
             ServerLevel level = resolveLevel(server, coord.dimension());
@@ -539,6 +556,10 @@ public final class MigrationEngine {
             }
 
             boolean hadChunk = level.getChunkSource().hasChunk(chunkPos.x, chunkPos.z);
+            // Avoid starting a synchronous disk load when the soft budget is already nearly gone.
+            if (!hadChunk && context.timeBudget().elapsedNanos() >= context.timeBudget().maxMillisecondsPerTick() * 500_000L) {
+                break;
+            }
             try {
                 ChunkAccess access = level.getChunkSource().getChunk(chunkPos.x, chunkPos.z, ChunkStatus.FULL, true);
                 if (!(access instanceof LevelChunk chunk)) {
@@ -719,8 +740,10 @@ public final class MigrationEngine {
         saved.setCursors(0, 0);
         currentChunk = null;
         currentChunkStarted = false;
-        // Help ChunkMap drain unload/light work before the player quits into stopServer's hasWork spin.
-        assistChunkMapDrain(server, 200);
+        // Do NOT run an unbounded ChunkMap drain here. tick(() -> true) previously wedged the
+        // server thread for minutes after APPLY completed, so status/pause never ran.
+        // Leave remaining light/unload work to vanilla ticks; stop path has a capped assist.
+        assistChunkMapDrain(server, COMPLETE_DRAIN_BUDGET_MS, COMPLETE_DRAIN_MAX_PASSES);
         try {
             if (activeMode == MigrationMode.DRY_RUN) {
                 MigrationReportWriter.writeDryRun(server, context.counters(), saved.state(), worldIdentity(server));
@@ -732,29 +755,45 @@ public final class MigrationEngine {
         }
     }
 
-    private void assistChunkMapDrain(MinecraftServer server, int maxPasses) {
+    /**
+     * Best-effort ChunkMap assist with a hard wall-clock budget.
+     * Never uses {@code tick(() -> true)} — that can spin forever while hasWork stays true
+     * and blocks Brigadier (status/pause) for the entire integrated-server session.
+     */
+    private void assistChunkMapDrain(MinecraftServer server, long budgetMs, int maxPasses) {
+        long deadlineNs = System.nanoTime() + Math.max(0L, budgetMs) * 1_000_000L;
         int passes = 0;
-        while (passes < maxPasses && anyChunkMapHasWork(server)) {
+        long startedNs = System.nanoTime();
+        while (passes < maxPasses && anyChunkMapHasWork(server) && System.nanoTime() < deadlineNs) {
             for (ServerLevel level : server.getAllLevels()) {
+                if (System.nanoTime() >= deadlineNs) {
+                    break;
+                }
                 try {
-                    // Drain pending light tasks that keep hasWork() true after bulk block rewrites.
                     level.getChunkSource().getLightEngine().runLightUpdates();
                 } catch (RuntimeException ex) {
                     LOGGER.debug("Light drain failed for {}", level.dimension().location(), ex);
                 }
-                level.getChunkSource().tick(() -> true, false);
+                level.getChunkSource().tick(() -> System.nanoTime() < deadlineNs, false);
             }
             passes++;
         }
+        long elapsedMs = (System.nanoTime() - startedNs) / 1_000_000L;
         if (anyChunkMapHasWork(server)) {
-            LOGGER.warn(
-                    "[resource_unifier] chunk map work remains after {} drain passes (state={}); quitting now may hang in Saving worlds",
+            LOGGER.info(
+                    "[resource_unifier] chunk map drain capped after {}ms/{} passes (budget={}ms, state={}); remaining work left to vanilla ticks",
+                    elapsedMs,
                     passes,
+                    budgetMs,
                     MigrationSavedData.get(server).state()
             );
-            logChunkMapWork("afterCompleteDrain", server, activeTicketCount());
         } else if (passes > 0) {
-            LOGGER.info("[resource_unifier] drained chunk map work in {} pass(es)", passes);
+            LOGGER.info(
+                    "[resource_unifier] drained chunk map work in {} pass(es) ({}ms, budget={}ms)",
+                    passes,
+                    elapsedMs,
+                    budgetMs
+            );
         }
     }
 

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MigrationSchedulerInvariantTest {
     @Test
     void maxChunksPerTickDefaultIsOne() {
-        TimeBudget budget = new TimeBudget(8, 32768, 8, 4096, 1);
+        TimeBudget budget = new TimeBudget(5, 8192, 4, 1024, 1);
         budget.beginTick();
         assertTrue(budget.tryConsumeChunkStart());
         assertFalse(budget.tryConsumeChunkStart(), "no tick may start more than maxChunksPerTick new chunks");
