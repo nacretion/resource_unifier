@@ -51,16 +51,15 @@ class GeneratedDataContractTest {
 
     @Test
     void oreLootUsesRawTinSilkTouchAndFortune() throws IOException {
-        String loot = read(GENERATED.resolve("data/resource_unifier/loot_table/blocks/tin_ore.json"));
-        assertTrue(loot.contains("resource_unifier:raw_tin"));
-        assertTrue(loot.contains("resource_unifier:tin_ore"));
-        assertTrue(loot.contains("silk_touch"));
-        assertTrue(loot.contains("apply_bonus") || loot.contains("ore_drops") || loot.contains("fortune"));
-        assertTrue(loot.contains("explosion_decay"));
+        assertOreLoot("tin_ore", "deepslate_tin_ore", "raw_tin");
+    }
 
-        String deep = read(GENERATED.resolve("data/resource_unifier/loot_table/blocks/deepslate_tin_ore.json"));
-        assertTrue(deep.contains("resource_unifier:raw_tin"));
-        assertTrue(deep.contains("resource_unifier:deepslate_tin_ore"));
+    @Test
+    void extraOreLootUsesRawSilkTouchAndFortune() throws IOException {
+        assertOreLoot("lead_ore", "deepslate_lead_ore", "raw_lead");
+        assertOreLoot("uranium_ore", "deepslate_uranium_ore", "raw_uranium");
+        assertOreLoot("nickel_ore", "deepslate_nickel_ore", "raw_nickel");
+        assertOreLoot("silver_ore", "deepslate_silver_ore", "raw_silver");
     }
 
     @Test
@@ -69,6 +68,23 @@ class GeneratedDataContractTest {
                 .contains("resource_unifier:tin_block"));
         assertTrue(read(GENERATED.resolve("data/resource_unifier/loot_table/blocks/raw_tin_block.json"))
                 .contains("resource_unifier:raw_tin_block"));
+        assertTrue(read(GENERATED.resolve("data/resource_unifier/loot_table/blocks/lead_block.json"))
+                .contains("resource_unifier:lead_block"));
+        assertTrue(read(GENERATED.resolve("data/resource_unifier/loot_table/blocks/raw_lead_block.json"))
+                .contains("resource_unifier:raw_lead_block"));
+    }
+
+    private static void assertOreLoot(String ore, String deepslateOre, String raw) throws IOException {
+        String loot = read(GENERATED.resolve("data/resource_unifier/loot_table/blocks/" + ore + ".json"));
+        assertTrue(loot.contains("resource_unifier:" + raw), ore + " must drop " + raw);
+        assertTrue(loot.contains("resource_unifier:" + ore), ore + " silk-touch must keep ore");
+        assertTrue(loot.contains("silk_touch"));
+        assertTrue(loot.contains("apply_bonus") || loot.contains("ore_drops") || loot.contains("fortune"));
+        assertTrue(loot.contains("explosion_decay"));
+
+        String deep = read(GENERATED.resolve("data/resource_unifier/loot_table/blocks/" + deepslateOre + ".json"));
+        assertTrue(deep.contains("resource_unifier:" + raw));
+        assertTrue(deep.contains("resource_unifier:" + deepslateOre));
     }
 
     @Test
